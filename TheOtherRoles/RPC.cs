@@ -172,6 +172,17 @@ public enum CustomRPC : byte
 
     NetworkObjectSpawn,
     NetworkObjectDespawn,
+
+    // 新职业：效颦者 / 陷阱师 / 灵光师 / 卡提希娅
+    SetImitatorTarget,
+    StartImitation,
+    EndImitation,
+    PlaceInfoTrap,
+    TriggerInfoTrap,
+    AurialRadiate,
+    CartethyiaSetShadow,
+    CartethyiaPromoteSword,
+    CartethyiaFinalJudgment,
 }
 
 public static class RPCProcedure
@@ -254,6 +265,15 @@ public static class RPCProcedure
     public static void setRole(byte playerId, byte roleId)
     {
         var player = PlayerById(playerId);
+        if (player != null)
+        {
+            var previousRole = PlayerData.GetPlayerData(player)?.MainRole ?? RoleId.DefaultRole;
+            if (Imitator.IsActiveFor(playerId) || (previousRole != RoleId.DefaultRole && previousRole != (RoleId)roleId))
+                Imitator.NotifyPlayerStateChanged(playerId);
+            Imitator.NotifyRoleAssigned((RoleId)roleId, playerId);
+            if ((RoleId)roleId == RoleId.Imitator && Imitator.HasAnyActiveSession)
+                Imitator.EndAll(false);
+        }
         switch ((RoleId)roleId)
         {
             case RoleId.DefaultRole:
@@ -503,6 +523,19 @@ public static class RPCProcedure
             case RoleId.Dreamcatcher:
                 Dreamcatcher.Player = player;
                 break;
+            case RoleId.Imitator:
+                Imitator.Player = player;
+                break;
+            case RoleId.TrapperPlus:
+                TrapperPlus.Player = player;
+                TrapperPlus.ResetOwnerState(player, false);
+                break;
+            case RoleId.Aurial:
+                Aurial.aurial = player;
+                break;
+            case RoleId.Cartethyia:
+                Cartethyia.Player = player;
+                break;
             case RoleId.SoulSight:
                 SoulSight.Player = player;
                 break;
@@ -751,6 +784,10 @@ public static class RPCProcedure
     public static void ResetRole(RoleId roleId, PlayerControl target, bool reset)
     {
 
+        if (target == null) return;
+
+        Imitator.NotifyRoleConsumed(roleId, target.PlayerId);
+
         switch (roleId)
         {
             case RoleId.Impostor:
@@ -961,6 +998,18 @@ public static class RPCProcedure
                 break;
             case RoleId.Dreamcatcher:
                 if (reset) Dreamcatcher.ClearAndReload();
+                break;
+            case RoleId.Imitator:
+                if (reset) Imitator.clearAndReload();
+                break;
+            case RoleId.TrapperPlus:
+                if (reset) TrapperPlus.clearAndReload();
+                break;
+            case RoleId.Aurial:
+                if (reset) Aurial.clearAndReload();
+                break;
+            case RoleId.Cartethyia:
+                if (reset) Cartethyia.clearAndReload();
                 break;
             case RoleId.InfoSleuth:
                 break;
@@ -1180,13 +1229,16 @@ public static class RPCProcedure
         setModifier(target.PlayerId, (byte)RoleId.LastImpostor);
     }
 
-    public static void veteranAlert()
+    public static void veteranAlert(PlayerControl owner, uint imitationGeneration)
     {
+        if (owner == null) return;
+        var borrowedAlert = imitationGeneration != 0;
         Veteran.alertActive = true;
         FastDestroyableSingleton<HudManager>.Instance.StartCoroutine(Effects.Lerp(Veteran.alertDuration,
             new Action<float>(p =>
             {
-                if (p == 1f) Veteran.alertActive = false;
+                if (p == 1f && (!borrowedAlert || Imitator.IsSessionCurrent(owner, RoleId.Veteran, imitationGeneration)))
+                    Veteran.alertActive = false;
             })));
     }
 
@@ -1542,6 +1594,10 @@ public static class RPCProcedure
         if (player == Dreamcatcher.Player) Dreamcatcher.ClearAndReload();
         if (player == Prophet.prophet) Prophet.clearAndReload();
         if (player == Vigilante.vigilante) Vigilante.clearAndReload();
+        if (player == Imitator.Player) Imitator.clearAndReload();
+        if (player == TrapperPlus.Player) TrapperPlus.clearAndReload();
+        if (player == Aurial.aurial) Aurial.clearAndReload();
+        if (player == Cartethyia.cartethyia) Cartethyia.clearAndReload();
 
         // Impostor roles
         if (player == Glitch.Player) Glitch.clearAndReload();
@@ -1760,15 +1816,12 @@ public static class RPCProcedure
         }
         if (local.IsAlive() && !AntiTeleport.antiTeleport.Any(x => x == local) && !local.IsUsingTransportation)
         {
-            if (Disperser.DispersesToVent)
+            // 潜艇地图为双层结构：过滤到玩家当前楼层，避免随机传送跨层卡进墙里
+            var positions = Disperser.DispersesToVent ? MapData.FindVentSpawnPositions() : MapData.MapSpawnPosition();
+            positions = MapData.FilterToPlayerFloor(positions);
+            if (positions.Count > 0)
             {
-                local.NetTransform.RpcSnapTo
-                    (MapData.FindVentSpawnPositions()[rnd.Next(MapData.FindVentSpawnPositions().Count)]);
-            }
-            else
-            {
-                local.NetTransform.RpcSnapTo
-                    (MapData.MapSpawnPosition()[rnd.Next(MapData.MapSpawnPosition().Count)]);
+                local.NetTransform.RpcSnapTo(positions[rnd.Next(positions.Count)]);
             }
         }
         Disperser.remainingDisperses--;
@@ -2059,9 +2112,11 @@ public static class RPCProcedure
         //target.cosmetics.colorBlindText.color = target.cosmetics.colorBlindText.color.SetAlpha(canSee ? 0.1f : 0f);
     }
 
-    public static void placePortal(Vector3 pos)
+    public static void placePortal(PlayerControl placer, Vector3 pos)
     {
         _ = new Portal(pos);
+        // 效颦者借用传送门制造者时，放置第二个门即启用
+        if (placer != null) Imitator.EnableBorrowedPortals(placer);
     }
 
     public static void usePortal(byte playerId, byte exit)
@@ -2342,7 +2397,7 @@ internal class RPCHandlerPatch
     }
 
     [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.HandleRpc)), HarmonyPrefix]
-    private static bool HandleRpcPatch([HarmonyArgument(0)] byte callId, [HarmonyArgument(1)] MessageReader reader)
+    private static bool HandleRpcPatch(PlayerControl __instance, [HarmonyArgument(0)] byte callId, [HarmonyArgument(1)] MessageReader reader)
     {
         var packetId = (CustomRPC)callId;
         try
@@ -2489,8 +2544,14 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.VeteranAlert:
-                RPCProcedure.veteranAlert();
+            {
+                var generation = (uint)reader.ReadInt32();
+                var playerData = PlayerData.GetPlayerData(__instance);
+                var isOwner = playerData?.MainRole == RoleId.Veteran && Veteran.veteran == __instance && generation == 0;
+                var isBorrowed = playerData?.MainRole == RoleId.Imitator && Imitator.IsSessionCurrent(__instance, RoleId.Veteran, generation);
+                if (isOwner || isBorrowed) RPCProcedure.veteranAlert(__instance, generation);
                 break;
+            }
 
             case CustomRPC.MedicSetShielded:
                 RPCProcedure.medicSetShielded(reader.ReadByte());
@@ -2585,7 +2646,7 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.PlacePortal:
-                RPCProcedure.placePortal(reader.ReadVector3());
+                RPCProcedure.placePortal(reader.ReadPlayer(), reader.ReadVector3());
                 break;
 
             case CustomRPC.UsePortal:
@@ -2795,8 +2856,35 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.RedemptorRevive:
-                Redemptor.RevivePlayer(reader.ReadByte());
+            {
+                var redemptorAction = reader.ReadByte();
+                var redemptorTargetId = reader.ReadByte();
+                var redemptorGeneration = (uint)reader.ReadInt32();
+                var redemptorPlayerData = PlayerData.GetPlayerData(__instance);
+                switch (redemptorAction)
+                {
+                    case 1:
+                        if (redemptorPlayerData?.MainRole == RoleId.Imitator)
+                            Imitator.PrepareBorrowedRedemption(__instance, redemptorTargetId, redemptorGeneration);
+                        break;
+                    case 2:
+                        if (redemptorPlayerData?.MainRole == RoleId.Imitator)
+                            Imitator.TryCompleteBorrowedRedemption(__instance, redemptorTargetId, redemptorGeneration);
+                        break;
+                    default:
+                        if (redemptorGeneration != 0)
+                        {
+                            if (redemptorPlayerData?.MainRole == RoleId.Imitator)
+                                Imitator.TryCompleteBorrowedPrayer(__instance, redemptorTargetId, redemptorGeneration);
+                        }
+                        else if (__instance == Redemptor.Player)
+                        {
+                            Redemptor.RevivePlayer(redemptorTargetId);
+                        }
+                        break;
+                }
                 break;
+            }
 
             case CustomRPC.RedemptorPrayer:
                 Redemptor.RedemptorPrayer(reader.ReadBoolean());
@@ -2859,6 +2947,72 @@ internal class RPCHandlerPatch
             case CustomRPC.NetworkObjectDespawn:
                 NetworkCustomObject.HandleDespawn(reader.ReadUInt16());
                 break;
+
+            // 新职业：效颦者 / 陷阱师 / 灵光师 / 卡提希娅
+            case CustomRPC.SetImitatorTarget:
+                ImitatorPatches.HandleSelectionRpc(__instance, reader);
+                break;
+            case CustomRPC.StartImitation:
+            {
+                var imitatorId = reader.ReadByte();
+                var copiedRole = (RoleId)reader.ReadByte();
+                var generation = (uint)reader.ReadInt32();
+                if (__instance == HostPlayer) Imitator.StartAuthorized(imitatorId, copiedRole, generation);
+                break;
+            }
+            case CustomRPC.EndImitation:
+            {
+                var imitatorId = reader.ReadByte();
+                var generation = (uint)reader.ReadInt32();
+                if (__instance != null && __instance.PlayerId == imitatorId)
+                    Imitator.EndAuthorized(imitatorId, generation);
+                break;
+            }
+            case CustomRPC.PlaceInfoTrap:
+                TrapperPlus.HandlePlacementRpc(__instance, reader);
+                break;
+            case CustomRPC.TriggerInfoTrap:
+                TrapperPlus.HandleTriggerRpc(__instance, reader);
+                break;
+            case CustomRPC.AurialRadiate:
+                Aurial.HandleRadiationRpc(__instance, reader);
+                break;
+            case CustomRPC.CartethyiaSetShadow:
+            {
+                try
+                {
+                    Cartethyia.ApplyShadow(reader.ReadByte());
+                }
+                catch (Exception e)
+                {
+                    Error($"RPC CartethyiaSetShadow: {e}");
+                }
+                break;
+            }
+            case CustomRPC.CartethyiaPromoteSword:
+            {
+                try
+                {
+                    Cartethyia.PromoteSword(reader.ReadByte());
+                }
+                catch (Exception e)
+                {
+                    Error($"RPC CartethyiaPromoteSword: {e}");
+                }
+                break;
+            }
+            case CustomRPC.CartethyiaFinalJudgment:
+            {
+                try
+                {
+                    Cartethyia.ExecuteFinalJudgment(reader.ReadByte());
+                }
+                catch (Exception e)
+                {
+                    Error($"RPC CartethyiaFinalJudgment: {e}");
+                }
+                break;
+            }
             case CustomRPC.GuesserMessage:
                 Guesser.seedGuessChat(reader.ReadPlayer(), reader.ReadPlayer(), reader.ReadByte(), false, reader.ReadString());
                 break;

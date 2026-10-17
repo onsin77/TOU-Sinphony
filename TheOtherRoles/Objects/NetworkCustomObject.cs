@@ -78,6 +78,7 @@ public abstract class NetworkCustomObject : CustomObjectBase<NetworkCustomObject
     {
         if (Find(networkId) != null || !factories.TryGetValue(typeName, out var factory)) return;
         var obj = factory(position, payload);
+        if (obj == null) return;
         obj.NetworkId = networkId;
     }
 

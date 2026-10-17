@@ -216,6 +216,14 @@ public class CustomButton
         if (!IsEffectActive && Timer < 0 && CouldUse())
         {
             OnClick();
+            try
+            {
+                Cartethyia.OnLocalAbilityUsed();
+            }
+            catch (Exception e)
+            {
+                Error($"Cartethyia.OnLocalAbilityUsed hook: {e}");
+            }
             if (HasEffect && !IsEffectActive)
             {
                 EffectTimer = EffectDuration;

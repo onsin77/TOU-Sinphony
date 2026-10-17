@@ -88,6 +88,9 @@ internal static class HudManagerStartPatch
     public static CustomButton yoyoButton;
     public static CustomButton yoyoAdminTableButton;
     public static CustomButton trapperButton;
+    public static CustomButton trapperPlusButton;
+    public static CustomButton aurialRadiateButton;
+    public static CustomButton cartethyiaMarkButton;
     public static CustomButton prophetButton;
     public static CustomButton terroristButton;
     public static CustomButton defuseButton;
@@ -216,6 +219,9 @@ internal static class HudManagerStartPatch
         pavlovsownerCreateDogButton.MaxTimer = Pavlovsdogs.createDogCooldown;
         mayorMeetingButton.MaxTimer = 0f;
         trapperButton.MaxTimer = Trapper.cooldown;
+        trapperPlusButton.MaxTimer = TrapperPlus.cooldown;
+        aurialRadiateButton.MaxTimer = Aurial.cooldown;
+        cartethyiaMarkButton.MaxTimer = Cartethyia.markCooldown;
         terroristButton.MaxTimer = Terrorist.bombCooldown;
         defuseButton.MaxTimer = defuseButton.Timer = 0f;
         bandLeaderKeyboardistButton.MaxTimer = 0f;
@@ -522,7 +528,9 @@ internal static class HudManagerStartPatch
             },
             () =>
             {
-                return PlayerControl.LocalPlayer.IsAlive() && Sheriff.Player.Any(x => x == PlayerControl.LocalPlayer);
+                var local = PlayerControl.LocalPlayer;
+                return local.IsAlive() && (Imitator.IsImitating(local, RoleId.Sheriff)
+                       || (!Imitator.IsImitating(local) && Sheriff.Player.Any(x => x == local)));
             },
             () =>
             {
@@ -559,8 +567,12 @@ internal static class HudManagerStartPatch
             },
             () =>
             {
-                return PlayerControl.LocalPlayer.IsAlive() && (PlayerControl.LocalPlayer == Sheriff.Deputy
-                       || Sheriff.Player.Any(x => x == PlayerControl.LocalPlayer && x == Sheriff.formerDeputy));
+                var local = PlayerControl.LocalPlayer;
+                if (!local.IsAlive()) return false;
+                if (Imitator.IsImitating(local, RoleId.Deputy)) return true;
+                if (Imitator.HasActiveRole(RoleId.Deputy)) return false;
+                if (Imitator.IsImitating(local)) return false;
+                return local == Sheriff.Deputy || Sheriff.Player.Any(x => x == local && x == Sheriff.formerDeputy);
             },
             () =>
             {
@@ -583,9 +595,12 @@ internal static class HudManagerStartPatch
         veteranAlertButton = new CustomButton(
             () =>
             {
+                var local = PlayerControl.LocalPlayer;
+                Imitator.TryGetSessionGeneration(local, RoleId.Veteran, out var generation);
                 var writer = StartRPC(CustomRPC.VeteranAlert);
+                writer.Write((int)generation);
                 writer.EndRPC();
-                RPCProcedure.veteranAlert();
+                RPCProcedure.veteranAlert(local, generation);
             },
             () =>
             {
@@ -617,10 +632,11 @@ internal static class HudManagerStartPatch
 
                 medicShieldButton.Timer = 0f;
 
-                var writer = StartRPC(Medic.setShieldAfterMeeting ? CustomRPC.SetFutureShielded : CustomRPC.MedicSetShielded);
+                var borrowed = Imitator.IsImitating(PlayerControl.LocalPlayer, RoleId.Medic);
+                var writer = StartRPC(Medic.setShieldAfterMeeting && !borrowed ? CustomRPC.SetFutureShielded : CustomRPC.MedicSetShielded);
                 writer.Write(Medic.currentTarget.PlayerId);
                 writer.EndRPC();
-                if (Medic.setShieldAfterMeeting)
+                if (Medic.setShieldAfterMeeting && !borrowed)
                     RPCProcedure.setFutureShielded(Medic.currentTarget.PlayerId);
                 else
                     RPCProcedure.medicSetShielded(Medic.currentTarget.PlayerId);
@@ -1564,9 +1580,10 @@ internal static class HudManagerStartPatch
                 var pos = PlayerControl.LocalPlayer.transform.position;
 
                 var writer = StartRPC(CustomRPC.PlacePortal);
+                writer.Write(PlayerControl.LocalPlayer.PlayerId);
                 writer.Write(pos);
                 writer.EndRPC();
-                RPCProcedure.placePortal(pos);
+                RPCProcedure.placePortal(PlayerControl.LocalPlayer, pos);
                 SoundEffectsManager.play("tricksterPlaceBox");
             },
             () =>
@@ -3234,6 +3251,8 @@ internal static class HudManagerStartPatch
             {
                 alchemystButton.Timer = alchemystButton.MaxTimer;
                 if (Alchemyst.target == null || Alchemyst.target.Player == null) return;
+                if (Imitator.IsImitating(PlayerControl.LocalPlayer, RoleId.Alchemyst))
+                    Alchemyst.meetingStartTime = DateTime.UtcNow;
                 var msg = Alchemyst.getInfo(Alchemyst.target.Player, Alchemyst.target.KilledBy);
                 FastDestroyableSingleton<HudManager>.Instance.Chat.AddChat(PlayerControl.LocalPlayer, msg);
 
@@ -4160,10 +4179,17 @@ internal static class HudManagerStartPatch
 
                 if (Redemptor.target != null)
                 {
-                    var writer2 = StartRPC(PlayerControl.LocalPlayer, CustomRPC.RedemptorRevive);
+                    var local = PlayerControl.LocalPlayer;
+                    Imitator.TryGetSessionGeneration(local, RoleId.Redemptor, out var generation);
+                    var writer2 = StartRPC(local, CustomRPC.RedemptorRevive);
+                    writer2.Write((byte)0);
                     writer2.Write(Redemptor.target.PlayerId);
+                    writer2.Write((int)generation);
                     writer2.EndRPC();
-                    Redemptor.RevivePlayer(Redemptor.target.PlayerId);
+                    if (generation != 0)
+                        Imitator.TryCompleteBorrowedPrayer(local, Redemptor.target.PlayerId, generation);
+                    else
+                        Redemptor.RevivePlayer(Redemptor.target.PlayerId);
 
                     redemptorPrayerButton.Timer = redemptorPrayerButton.MaxTimer;
                 }
@@ -4177,15 +4203,38 @@ internal static class HudManagerStartPatch
                 var target = Redemptor.target;
                 if (target == null) return;
 
-                RpcCustomMurderPlayer(PlayerControl.LocalPlayer, PlayerControl.LocalPlayer, false);
+                var caster = PlayerControl.LocalPlayer;
+                var targetId = target.PlayerId;
+                var borrowed = Imitator.IsImitating(caster, RoleId.Redemptor);
+                var generation = 0u;
+
+                if (borrowed)
+                {
+                    if (!Imitator.TryGetSessionGeneration(caster, RoleId.Redemptor, out generation)
+                        || !Imitator.PrepareBorrowedRedemption(caster, targetId, generation))
+                        return;
+
+                    var prepareWriter = StartRPC(caster, CustomRPC.RedemptorRevive);
+                    prepareWriter.Write((byte)1);
+                    prepareWriter.Write(targetId);
+                    prepareWriter.Write((int)generation);
+                    prepareWriter.EndRPC();
+                }
+
+                RpcCustomMurderPlayer(caster, caster, false);
 
                 _ = new LateTask(() =>
                 {
                     if (InMeeting) { Message("复活失败", "ReviveTask"); return; }
-                    var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.RedemptorRevive);
-                    writer.Write(target.PlayerId);
+                    var writer = StartRPC(caster, CustomRPC.RedemptorRevive);
+                    writer.Write((byte)(borrowed ? 2 : 0));
+                    writer.Write(targetId);
+                    writer.Write((int)generation);
                     writer.EndRPC();
-                    Redemptor.RevivePlayer(target.PlayerId);
+                    if (borrowed)
+                        Imitator.TryCompleteBorrowedRedemption(caster, targetId, generation);
+                    else
+                        Redemptor.RevivePlayer(targetId);
 
                 }, Redemptor.reviveDuration, "RedemptorRevive");
             },
@@ -4950,10 +4999,14 @@ internal static class HudManagerStartPatch
             () =>
             {
                 if (CheckUseAbility(Dreamcatcher.Player, Dreamcatcher.CurrentTarget)) return;
+                var local = PlayerControl.LocalPlayer;
                 var killed = false;
-                if (Dreamcatcher.LastDreamed == Dreamcatcher.CurrentTarget)
+                var borrowedKill = Imitator.IsImitating(local, RoleId.Dreamcatcher)
+                    && Dreamcatcher.Dreamed != null && Dreamcatcher.Dreamed == Dreamcatcher.CurrentTarget;
+                if (Dreamcatcher.LastDreamed == Dreamcatcher.CurrentTarget || borrowedKill)
                 {
-                    RpcCustomMurderPlayer(PlayerControl.LocalPlayer, Dreamcatcher.CurrentTarget, true, false, CustomDeathReason.Dreamcrush);
+                    if (borrowedKill && !Imitator.TryConsumeDreamKill(local)) return;
+                    RpcCustomMurderPlayer(local, Dreamcatcher.CurrentTarget, true, false, CustomDeathReason.Dreamcrush);
                     killed = true;
                 }
 
@@ -4970,9 +5023,14 @@ internal static class HudManagerStartPatch
             },
             () =>
             {
-                if (Dreamcatcher.Dreamed != null) return false;
-                Dreamcatcher.CurrentTarget = SetTarget();
-                dreamcatcherButton.Sprite = Dreamcatcher.CurrentTarget != null && Dreamcatcher.CurrentTarget == Dreamcatcher.LastDreamed
+                var local = PlayerControl.LocalPlayer;
+                var borrowedKill = Imitator.IsImitating(local, RoleId.Dreamcatcher) && Dreamcatcher.Dreamed != null;
+                if (Dreamcatcher.Dreamed != null && !borrowedKill) return false;
+                if (borrowedKill && !Imitator.IsDreamKillAvailable(local)) return false;
+
+                Dreamcatcher.CurrentTarget = borrowedKill ? Dreamcatcher.Dreamed : SetTarget();
+                dreamcatcherButton.Sprite = Dreamcatcher.CurrentTarget != null && (Dreamcatcher.CurrentTarget == Dreamcatcher.LastDreamed
+                    || (borrowedKill && Dreamcatcher.CurrentTarget == Dreamcatcher.Dreamed))
                     ? Dreamcatcher.killButtonSprite
                     : Dreamcatcher.dreamButtonSprite;
                 dreamcatcherButton.showTargetNameOnButton(Dreamcatcher.CurrentTarget, Dreamcatcher.Dreamed?.Data?.PlayerName ?? "");
@@ -4995,6 +5053,75 @@ internal static class HudManagerStartPatch
             buttonText: "dreamButtonText".Translate()
         );
 
+
+        // 陷阱师按钮
+        trapperPlusButton = new(
+            () =>
+            {
+                TrapperPlus.PlaceLocalInfoTrap();
+                SoundEffectsManager.play("trapperTrap");
+                trapperPlusButton.Timer = trapperPlusButton.MaxTimer;
+            },
+            () => TrapperPlus.Player != null && TrapperPlus.Player == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead,
+            () =>
+            {
+                if (trapperPlusButton.ButtonTitle != null)
+                    trapperPlusButton.ButtonTitle.text = $"{TrapperPlus.charges} / {TrapperPlus.maxTraps}";
+                return PlayerControl.LocalPlayer.CanMove && TrapperPlus.CanPlaceTrap(PlayerControl.LocalPlayer);
+            },
+            () => { trapperPlusButton.Timer = trapperPlusButton.MaxTimer; },
+            TrapperPlus.trapButtonSprite,
+            __instance,
+            __instance.AbilityButton,
+            abilityInput.keyCode,
+            buttonText: GetString("trapperPlusPlaceTrapText")
+        );
+
+        // 灵光师按钮
+        aurialRadiateButton = new(
+            () =>
+            {
+                Aurial.RequestRadiation();
+                aurialRadiateButton.Timer = aurialRadiateButton.MaxTimer;
+            },
+            () => Aurial.aurial != null && Aurial.aurial == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead,
+            () => PlayerControl.LocalPlayer.CanMove,
+            () => { aurialRadiateButton.Timer = aurialRadiateButton.MaxTimer; },
+            Aurial.buttonSprite,
+            __instance,
+            __instance.AbilityButton,
+            abilityInput.keyCode,
+            buttonText: GetString("aurialRadiateText")
+        );
+
+        // 卡提希娅按钮
+        cartethyiaMarkButton = new(
+            () =>
+            {
+                if (Cartethyia.currentTarget == null || CheckUseAbility(PlayerControl.LocalPlayer, Cartethyia.currentTarget)) return;
+
+                var writer = StartRPC(CustomRPC.CartethyiaSetShadow);
+                writer.Write(Cartethyia.currentTarget.PlayerId);
+                writer.EndRPC();
+                Cartethyia.ApplyShadow(Cartethyia.currentTarget.PlayerId);
+                cartethyiaMarkButton.Timer = cartethyiaMarkButton.MaxTimer;
+                Cartethyia.currentTarget = null;
+            },
+            () => Cartethyia.Player != null && Cartethyia.Player == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead,
+            () =>
+            {
+                Cartethyia.currentTarget = SetTarget();
+                SetPlayerOutline(Cartethyia.currentTarget, Cartethyia.color);
+                cartethyiaMarkButton.showTargetNameOnButton(Cartethyia.currentTarget);
+                return Cartethyia.currentTarget != null && PlayerControl.LocalPlayer.CanMove;
+            },
+            () => { cartethyiaMarkButton.Timer = cartethyiaMarkButton.MaxTimer; },
+            Cartethyia.buttonSprite,
+            __instance,
+            __instance.KillButton,
+            modKillInput.keyCode,
+            buttonText: GetString("cartethyiaMarkText")
+        );
 
         soulSightButton = new(
             () =>

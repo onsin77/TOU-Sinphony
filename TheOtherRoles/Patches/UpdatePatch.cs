@@ -1776,10 +1776,12 @@ internal class HudManagerUpdatePatch
 
         CustomButton.HudUpdate();
 
+        Aurial.RestoreAnonymousWorldViewIfInactive();
         resetNameTagsAndColors();
         setNameColors();
         updateShielded();
         setNameTags();
+        Aurial.ApplyAnonymousWorldView();
 
         akujoSetTarget();
 

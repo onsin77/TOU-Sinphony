@@ -29,7 +29,13 @@ public static class TransportationToolPatches
                 __instance.playerIdHands.TryGetValue(player.PlayerId, out var hand);
                 if (hand != null)
                 {
-                    if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive)
+                    if (Aurial.ShouldHideWorldIdentity(PlayerControl.LocalPlayer, player))
+                    {
+                        // 灵光师的匿名世界视图：滑索上的手也要匿名化
+                        Aurial.ApplyAnonymousMaterial(hand.handRenderer, player);
+                        player.RawSetHat(string.Empty, 6);
+                    }
+                    else if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive)
                     {
                         if (player == Glitch.Player && Glitch.morphTimer > 0)
                         {
@@ -67,7 +73,9 @@ public static class TransportationToolPatches
         var player = __instance.myPlayer;
         __instance.StartCoroutine(Effects.Lerp(5.0f, new Action<float>(p =>
         {
-            if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive &&
+            if (Aurial.ShouldHideWorldIdentity(PlayerControl.LocalPlayer, player))
+                player.RawSetHat(string.Empty, 6);
+            else if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive &&
                 player == Glitch.Player && Glitch.morphTimer > 0.1f)
                 player.RawSetHat(Glitch.morphTarget.Data.DefaultOutfit.HatId,
                     Glitch.morphTarget.Data.DefaultOutfit.ColorId);

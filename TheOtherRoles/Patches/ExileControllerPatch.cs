@@ -651,6 +651,9 @@ internal class ExileControllerWrapUpPatch
         AntiTeleport.setPosition();
         // Reset custom button timers where necessary
         CustomButton.OnMeetingEnd();
+        // 新行动轮开始：重置陷阱师与灵光师的主机端限流计时
+        Aurial.BeginActionRoundCooldowns();
+        TrapperPlus.BeginActionRoundCooldowns();
     }
 
     [HarmonyPatch(typeof(ExileController), nameof(ExileController.WrapUp))]

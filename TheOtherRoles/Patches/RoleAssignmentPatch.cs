@@ -194,6 +194,10 @@ internal class RoleManagerSelectRolesPatch
         crewSettings.Add((byte)RoleId.Jailor, CustomOptionHolder.jailorSpawnRate.GetSelection());
         crewSettings.Add((byte)RoleId.Dreamcatcher, CustomOptionHolder.dreamcatcherSpawnRate.GetSelection());
         crewSettings.Add((byte)RoleId.Oracle, CustomOptionHolder.oracleSpawnRate.GetSelection());
+        crewSettings.Add((byte)RoleId.Imitator, CustomOptionHolder.imitatorSpawnRate.GetSelection());
+        crewSettings.Add((byte)RoleId.TrapperPlus, CustomOptionHolder.trapperPlusSpawnRate.GetSelection());
+        crewSettings.Add((byte)RoleId.Aurial, CustomOptionHolder.aurialSpawnRate.GetSelection());
+        crewSettings.Add((byte)RoleId.Cartethyia, CustomOptionHolder.cartethyiaSpawnRate.GetSelection());
         if (!GuesserGM.Enabled)
             crewSettings.Add((byte)RoleId.Vigilante, CustomOptionHolder.guesserSpawnRate.GetSelection());
         crewSettings.Add((byte)RoleId.Trapper, CustomOptionHolder.trapperSpawnRate.GetSelection());

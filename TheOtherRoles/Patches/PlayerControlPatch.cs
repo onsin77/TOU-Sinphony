@@ -227,6 +227,8 @@ internal class PlayerControlRevivePatch
 {
     public static void Postfix(PlayerControl __instance)
     {
+        Imitator.NotifyPlayerRevived(__instance.PlayerId);
+
         if (__instance?.AmOwner == true)
         {
             CanSeeGhostInfo = false;
@@ -388,6 +390,8 @@ public static class PlayerDiePatch
 {
     public static void Postfix(PlayerControl __instance)
     {
+        Cartethyia.OnPlayerDeath(__instance);
+
         Sheriff.deputyCheckPromotion();
 
         if (!InGame || PlayerControl.LocalPlayer != __instance) return;
@@ -414,6 +418,9 @@ public static class MurderPlayerPatch
 {
     public static bool Prefix(PlayerControl __instance, [HarmonyArgument(0)] PlayerControl target)
     {
+        // 卡提希娅：被剑影标记者发动击杀时，其剑影升华为审判之剑
+        if (__instance != null && target != null && __instance != target) Cartethyia.OnKillInitiated(__instance);
+
         if (SchrodingersCat.Player != null && target == SchrodingersCat.Player && SchrodingersCat.remainingChange > 0)
         {
             var role = RoleInfo.getRoleInfoForPlayer(__instance, false, false).FirstOrDefault();
@@ -843,6 +850,8 @@ public static class ExilePlayerPatch
 
     public static void Postfix(PlayerControl __instance)
     {
+        if (__instance == Imitator.Player && Imitator.IsActive) Imitator.Abort(__instance.PlayerId);
+
         // Collect dead player info
         if (__instance?.PlayerData?.DeathReason == CustomDeathReason.Null)
             PlayerData.SetDeathReason(__instance, CustomDeathReason.Exile);
@@ -962,6 +971,19 @@ public static class DisconnectPatch
     public static void DisconnectPostfix(PlayerControl player, DisconnectReasons reason)
     {
         Message($"玩家 {player?.Data?.PlayerName ?? "null"} 断开连接 {reason}", "HandleDisconnect");
+
+        if (player != null)
+        {
+            var wasTrapperPlus = player == TrapperPlus.Player;
+            var wasAurial = player == Aurial.aurial;
+
+            Imitator.NotifyPlayerStateChanged(player.PlayerId);
+            Cartethyia.OnPlayerDeath(player);
+            TrapperPlus.RemoveOwnerState(player);
+
+            if (wasTrapperPlus && player == TrapperPlus.Player) TrapperPlus.clearAndReload();
+            if (wasAurial && player == Aurial.aurial) Aurial.clearAndReload();
+        }
 
         if (InGame)
         {

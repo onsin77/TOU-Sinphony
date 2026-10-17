@@ -69,6 +69,20 @@ public class FootprintHolder : MonoBehaviour
         _activeFootprints.Add(print);
     }
 
+    /// <summary>清除指定玩家留下的活跃脚印（效颦者借还侦探职业时使用）。</summary>
+    [HideFromIl2Cpp]
+    public void ClearFootprints(PlayerControl owner)
+    {
+        if (owner == null) return;
+
+        foreach (var footprint in _activeFootprints.Where(x => x.Owner == owner).ToArray())
+        {
+            footprint.GameObject.SetActive(false);
+            _activeFootprints.Remove(footprint);
+            _pool.Add(footprint);
+        }
+    }
+
     private static float updateDt = 0.5f;
 
     public void Start()

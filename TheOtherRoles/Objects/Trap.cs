@@ -18,6 +18,8 @@ public class Trap : NetworkCustomObject
     private int usedCount;
     private string room;
 
+    public GameObject ArrowObject => arrow?.arrow;
+
     public Trap(PlayerControl player, Vector3 pos)
     {
         GameObject.layer = 11;

@@ -51,6 +51,57 @@ public static class ChatControllerPatch
     public static List<string> SentHistory = new();
     public static int CurrentHistorySelection = -1;
 
+    /// <summary>会议私聊上下文：优先效颦者借用的狱卒会话，其次常规狱卒。owner 为发起者、jailed 为囚犯。</summary>
+    public static bool TryGetJailContext(PlayerControl participant, out PlayerControl owner, out PlayerControl jailed)
+    {
+        if (Imitator.TryGetCarriedJail(participant, out owner, out jailed)) return true;
+
+        owner = Jailor.Player;
+        jailed = Jailor.Jailed;
+        if (InMeeting && participant != null && owner != null && jailed != null
+            && owner.IsAlive() && jailed.IsAlive())
+            return participant == owner || participant == jailed;
+        return false;
+    }
+
+    [HarmonyPatch(typeof(Jailor), nameof(Jailor.JailorSendMessage))]
+    private static class CarriedJailMessagePatch
+    {
+        private static bool Prefix(PlayerControl player, string message)
+        {
+            if (!Imitator.TryGetCarriedJail(player, out var owner, out var jailed) || player != owner)
+                return player == null || player == Jailor.Player;
+
+            CurrentChatType = ChatTypes.JailorChat;
+            message = Cs(Color.red, message);
+            if (PlayerControl.LocalPlayer == jailed || CanSeeGhostInfo)
+            {
+                FastDestroyableSingleton<HudManager>.Instance.Chat.AddChat(jailed, message, true);
+                SoundManager.Instance.PlaySound(HudManager.Instance?.Chat?.messageSound, false, 1f, null);
+            }
+            else if (PlayerControl.LocalPlayer == owner)
+            {
+                FastDestroyableSingleton<HudManager>.Instance.Chat.AddChat(owner, message, true);
+            }
+            CurrentChatType = ChatTypes.Default;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Jailor), nameof(Jailor.ExiledJailed))]
+    private static class CarriedJailExecutionPatch
+    {
+        private static void Prefix(PlayerControl player, PlayerControl target, out bool __state)
+        {
+            __state = Imitator.CanExecuteCarriedJail(player, target);
+        }
+
+        private static void Postfix(PlayerControl player, PlayerControl target, bool __state)
+        {
+            if (__state) Imitator.ClearCarriedJail(player.PlayerId, target.PlayerId);
+        }
+    }
+
     public static bool CanEnableChat()
     {
         if (ModOption.DebugMode) return true;
@@ -155,11 +206,14 @@ public static class ChatControllerPatch
                         break;
                     case ChannelType.Jailor:
                         {
-                            var writer = StartRPC(CustomRPC.JailorSendMessage);
-                            writer.Write(Jailor.Player.PlayerId);
-                            writer.Write(text);
-                            writer.EndRPC();
-                            Jailor.JailorSendMessage(Jailor.Player, text);
+                            if (TryGetJailContext(PlayerControl.LocalPlayer, out var jailOwner, out _) && PlayerControl.LocalPlayer == jailOwner)
+                            {
+                                var writer = StartRPC(CustomRPC.JailorSendMessage);
+                                writer.Write(jailOwner.PlayerId);
+                                writer.Write(text);
+                                writer.EndRPC();
+                                Jailor.JailorSendMessage(jailOwner, text);
+                            }
                         }
                         break;
                     case ChannelType.Jackal:
@@ -335,6 +389,10 @@ public static class ChatControllerPatch
             { __state = false; return false; }
             if (sourcePlayer == Jailor.Jailed && Jailor.Jailed.IsAlive() && Jailor.Player.IsAlive() && local != Jailor.Player && !CanSeeGhostInfo)
             { __state = false; return false; }
+            // 效颦者借用狱卒时，囚犯消息对借用者以外的人同样不可见
+            if (TryGetJailContext(sourcePlayer, out var jailCtxOwner, out var jailCtxJailed)
+                && sourcePlayer == jailCtxJailed && local != jailCtxOwner && !CanSeeGhostInfo)
+            { __state = false; return false; }
 
             return flag;
         }
@@ -467,7 +525,7 @@ public static class ChatControllerPatch
             if (player == null) return;
 
             bool inGameOrMeeting = !InGame || InMeeting || CanSeeGhostInfo || ModOption.DebugMode;
-            bool jailorActive = player == Jailor.Player && Jailor.Player.IsAlive() && Jailor.Jailed.IsAlive();
+            bool jailorActive = TryGetJailContext(player, out var jailOwner, out _) && player == jailOwner;
             bool loverActive = player.isLover() && Lovers.IsAlive() && (ModOption.LoverChatChannel switch { 1 => InMeeting, 2 => !InMeeting, 3 => true, _ => false });
             bool impostorActive = player.IsImpostor() && player.IsAlive() && (ModOption.ImpostorChatChannel switch { 1 => InMeeting, 2 => !InMeeting, 3 => true, _ => false });
             bool jackalActive = isPlayerJackal(player) && player.IsAlive() && (ModOption.JackalChatChannel switch { 1 => InMeeting, 2 => !InMeeting, 3 => true, _ => false });
@@ -545,7 +603,11 @@ public static class ChatControllerPatch
                 CurrentChannel = LastType;
             }
 
-            if (Jailor.Player.IsAlive() && PlayerControl.LocalPlayer == Jailor.Jailed) { CurrentChannel = ChannelType.Default; return; }
+            if (TryGetJailContext(PlayerControl.LocalPlayer, out _, out var localJailed) && PlayerControl.LocalPlayer == localJailed)
+            {
+                CurrentChannel = ChannelType.Default;
+                return;
+            }
 
             if (Input.GetKeyDown(ModInputManager.nextChatChannel.keyCode))
             {

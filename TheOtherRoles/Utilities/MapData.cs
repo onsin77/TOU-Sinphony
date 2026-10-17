@@ -198,6 +198,20 @@ public static class MapData
         new(-20.8897f, 2.7606f, 0.002f)
     ];
 
+    // 潜艇地图（Submerged）为上下两层结构，约以该 y 值为分界线。
+    // 随机传送/重生若跨层，玩家会卡进另一层的墙体，因此需要把候选位置过滤到玩家当前楼层。
+    private const float SubmergedFloorCutoff = -6.19f;
+
+    /// <summary>潜艇地图下，把候选位置过滤到玩家当前所在楼层；其余地图或过滤后为空时原样返回。</summary>
+    public static List<Vector3> FilterToPlayerFloor(List<Vector3> positions)
+    {
+        if (!SubmergedCompatibility.IsSubmerged || positions == null || positions.Count == 0) return positions;
+
+        var onUpper = PlayerControl.LocalPlayer.transform.position.y > SubmergedFloorCutoff;
+        var filtered = positions.Where(p => p.y > SubmergedFloorCutoff == onUpper).ToList();
+        return filtered.Count > 0 ? filtered : positions;
+    }
+
     public static List<Vector3> MapSpawnPosition(bool cached = false)
     {
         if (PositionCached?.Count > 1 && !cached) return PositionCached;
@@ -236,8 +250,8 @@ public static class MapData
         if (AntiTeleport.antiTeleport.Any(x => x == PlayerControl.LocalPlayer)) return;
 
         var positions = CustomOptionHolder.randomGameStartToVents.GetBool()
-            ? FindVentSpawnPositions()
-            : MapSpawnPosition();
+            ? FilterToPlayerFloor(FindVentSpawnPositions())
+            : FilterToPlayerFloor(MapSpawnPosition());
 
         if (positions.Count == 0) return;
 
@@ -249,8 +263,8 @@ public static class MapData
     public static Vector3 GetCloseSpawnPosition(this PlayerControl player)
     {
         var list = new List<Vector3>();
-        list.AddRange(MapSpawnPosition(false));
-        list.AddRange(FindVentSpawnPositions(false));
+        list.AddRange(FilterToPlayerFloor(MapSpawnPosition(false)));
+        list.AddRange(FilterToPlayerFloor(FindVentSpawnPositions(false)));
 
         var closePos = list[0];
         float closeDistance = Vector3.Distance(player.transform.position, closePos);

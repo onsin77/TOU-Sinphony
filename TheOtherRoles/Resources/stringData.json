@@ -2948,6 +2948,62 @@
         "0": "Neutral Teams See Vents Highlighted",
         "13": "中立阵营可见工程师管道高光"
     },
+    "aurialAffectedByVortox": {
+        "0": "Aurial Affected by Vortox",
+        "13": "灵光师受迷乱漩涡影响"
+    },
+    "aurialCooldown": {
+        "0": "Radiate Cooldown",
+        "13": "辐射冷却"
+    },
+    "aurialHitsToReveal": {
+        "0": "Hits Required to Reveal Faction",
+        "13": "识别阵营所需命中次数"
+    },
+    "aurialRadius": {
+        "0": "Radiate Radius",
+        "13": "辐射范围"
+    },
+    "aurialVision": {
+        "0": "Aurial Vision",
+        "13": "灵光师视野"
+    },
+    "cartethyiaAbilityTriggersSword": {
+        "0": "Ability Use Also Forges the Judgment Sword",
+        "13": "使用技能同样触发审判之剑"
+    },
+    "cartethyiaMarkCooldown": {
+        "0": "Shadow Blade Cooldown",
+        "13": "剑影冷却"
+    },
+    "cartethyiaSwordsRequired": {
+        "0": "Swords Required for Final Judgment",
+        "13": "终焉审判所需审判之剑"
+    },
+    "trapperPlusCooldown": {
+        "0": "Trap Placement Cooldown",
+        "13": "放置陷阱冷却"
+    },
+    "trapperPlusMaxTraps": {
+        "0": "Maximum Number of Traps",
+        "13": "最大陷阱数量"
+    },
+    "trapperPlusMinDwellTime": {
+        "0": "Minimum Time in Trap",
+        "13": "陷阱内最短停留时间"
+    },
+    "trapperPlusMinPlayersToReport": {
+        "0": "Minimum Players for Report",
+        "13": "生成报告所需最少玩家数"
+    },
+    "trapperPlusRemoveTrapsEachRound": {
+        "0": "Remove Traps Each Round",
+        "13": "每轮清除陷阱"
+    },
+    "trapperPlusTrapSize": {
+        "0": "Trap Radius",
+        "13": "陷阱半径"
+    },
     "TouTitle": {
         "0": "<color=#ff351f>TheOtherUs-Edited</color>",
         "13": "<color=#ff351f>我们的超多职业</color>"
@@ -4017,6 +4073,54 @@
         "0": "Dragged by {0}",
         "13": "被 {0} 拖入梦渊"
     },
+    "Aurial.RadiationProgress": {
+        "0": "Radiation hit ({0}/{1}).",
+        "13": "辐射命中（{0}/{1}）。"
+    },
+    "Aurial.RadiationUnlocked": {
+        "0": "Faction color revealed ({0}/{1}).",
+        "13": "阵营颜色已揭示（{0}/{1}）。"
+    },
+    "Cartethyia.JudgmentBacklash": {
+        "0": "Final Judgment backfired — the target was innocent!",
+        "13": "终焉审判反噬——被审判者竟是好人！"
+    },
+    "Cartethyia.JudgmentExecuted": {
+        "0": "Final Judgment: {0} was executed.",
+        "13": "终焉审判：{0} 已被处决。"
+    },
+    "Cartethyia.ShadowApplied": {
+        "0": "Shadow blade placed on {0}.",
+        "13": "已为 {0} 烙下剑影。"
+    },
+    "Imitator.Selection.Cleared": {
+        "0": "Imitation target cleared.",
+        "13": "已取消效仿目标。"
+    },
+    "Imitator.Selection.Invalid": {
+        "0": "This player cannot be imitated.",
+        "13": "无法效仿该玩家。"
+    },
+    "Imitator.Selection.Selected": {
+        "0": "Selected {0} to imitate.",
+        "13": "已选择效仿 {0}。"
+    },
+    "TrapperPlus.Report.NoPlayers": {
+        "0": "Trap Report: No players triggered your traps.",
+        "13": "陷阱报告：没有玩家触发你的陷阱。"
+    },
+    "TrapperPlus.Report.NotEnoughPlayers": {
+        "0": "Trap Report: Not enough players triggered your traps.",
+        "13": "陷阱报告：触发人数不足，无法生成职业列表。"
+    },
+    "TrapperPlus.Report.Roles": {
+        "0": "Trap Report: Roles detected: {0}",
+        "13": "陷阱报告：检测到的职业：{0}。"
+    },
+    "DeathReason.Judgment": {
+        "0": "Judged by Final Judgment ({0})",
+        "13": "被终焉审判处决（{0}）"
+    },
     "colorSalmon": {
         "0": "Salmon",
         "13": "鲑鱼红"
@@ -4616,6 +4720,18 @@
     "dreamButtonText": {
         "0": "DREAM",
         "13": "入梦"
+    },
+    "aurialRadiateText": {
+        "0": "RADIATE",
+        "13": "辐射"
+    },
+    "cartethyiaMarkText": {
+        "0": "Shadow Blade",
+        "13": "剑影"
+    },
+    "trapperPlusPlaceTrapText": {
+        "0": "PLACE TRAP",
+        "13": "放置陷阱"
     },
     "GuessserGMInfo": {
         "0": " (Guesser)",
@@ -6066,6 +6182,54 @@
         "0": "Commit suicide",
         "13": "以自杀的状态进入会议得分"
     },
+    "Aurial": {
+        "0": "Aurial",
+        "13": "灵光师"
+    },
+    "AurialIntroDesc": {
+        "0": "See the glow beneath their identities.",
+        "13": "越过身份，只见灵光。"
+    },
+    "AurialShortDesc": {
+        "0": "See everyone as identical anonymous silhouettes and radiate them repeatedly to reveal faction colors.",
+        "13": "所有人以相同的匿名剪影呈现，反复辐射以揭示阵营颜色。"
+    },
+    "Cartethyia": {
+        "0": "Cartethyia",
+        "13": "卡提希娅"
+    },
+    "CartethyiaIntroDesc": {
+        "0": "Judge the guilty with blades of wind.",
+        "13": "以风刃审判有罪之人。"
+    },
+    "CartethyiaShortDesc": {
+        "0": "Mark a player with a shadow blade. When they kill or use an ability, the blade becomes a Judgment Sword only you can see. With 2 swords, judge in a meeting.",
+        "13": "用剑影标记玩家；对方出手后剑影化为审判之剑，仅你可见。集齐2把剑即可在会议中发动终焉审判"
+    },
+    "Imitator": {
+        "0": "Imitator",
+        "13": "效颦者"
+    },
+    "ImitatorIntroDesc": {
+        "0": "Borrow the dead's talents.",
+        "13": "借死者之才为己所用。"
+    },
+    "ImitatorShortDesc": {
+        "0": "Select a dead crewmate during a meeting and use their role for the next round.",
+        "13": "在会议中选择死亡船员，并在下一行动轮使用其职业。"
+    },
+    "TrapperPlus": {
+        "0": "Trapper Plus",
+        "13": "陷阱师"
+    },
+    "TrapperPlusIntroDesc": {
+        "0": "Learn who lingers in your traps.",
+        "13": "从逗留在陷阱中的玩家身上获取情报。"
+    },
+    "TrapperPlusShortDesc": {
+        "0": "Place hidden information traps and receive an anonymous role report.",
+        "13": "放置信息陷阱，并获得匿名职业报告。"
+    },
     "ImpostorFullDesc": {
         "0": "An ordinary Imposter, deadly but otherwise unassuming.",
         "13": "哈哈~白板红狼!"
@@ -6543,5 +6707,21 @@
     "SoulSightFullDesc": {
         "0": "[BLANK]",
         "13": "窥天者可以自杀窥探天意一段时间，持续时间结束后会自动复活。\n在以死亡状态进入会议时得1分，得x分可以跟随场上阵营获胜。\n\n如果尸体被吃掉则无法复活和得分。\n\n职业创意：吃蛋挞的折棒"
+    },
+    "AurialFullDesc": {
+        "0": "The Aurial has poor vision and sees every other player as the same standard-sized anonymous black silhouette, without names, cosmetics, or distinctive body shapes. Radiate nearby players repeatedly; after enough hits, their entire silhouette changes to their current faction color: green crew, gray neutral, or red impostor. Exact roles are never revealed.",
+        "13": "灵光师视野很差，所有其他玩家都呈现为同样大小的匿名黑色剪影，看不见名字、装扮或体型差异。反复辐射附近的玩家，命中足够多次后，他们的整个剪影会变为当前阵营的颜色：绿色为船员，灰色为中立，红色为内鬼。永远不会揭示具体职业。"
+    },
+    "CartethyiaFullDesc": {
+        "0": "A hidden judge among the crew.\n[Shadow Blade] Mark a player (10s cooldown).\n[Judgment Sword] If the marked player kills or uses an ability, the blade becomes a Judgment Sword - only you see it on their card in meetings.\n[Final Judgment] With 2 swords, click a sword icon in a meeting: innocent = you die, neutral/impostor = they die. Once per meeting.\nWins with the Crew.",
+        "13": "藏身船员中的审判者。\n【剑影】标记一名玩家（冷却10秒，可配置）。\n【审判之剑】被标记者发动击杀或使用技能（可配置）后，剑影化为审判之剑——会议中仅你能看到其卡片上的金色之剑。\n【终焉审判】集齐2把审判之剑（可配置）后，在会议中点击剑图标发动审判：目标是好人则你死亡，目标是中立/内鬼则将其处决。每场会议一次。\n胜利条件与船员一致。"
+    },
+    "ImitatorFullDesc": {
+        "0": "The Imitator can select a dead crewmate during a meeting and borrow their role for the next action round. The copied role starts with fresh resources and is restored to Imitator at the next meeting.",
+        "13": "效颦者可在会议中选择一名死亡船员，并在下一个行动轮借用其职业。复制的职业以全新资源开始，并在下一次会议时恢复为效颦者。"
+    },
+    "TrapperPlusFullDesc": {
+        "0": "The Trapper places hidden information traps. Players who remain inside long enough are recorded once per round. At the next meeting, the Trapper receives a shuffled anonymous list of their roles if enough players were recorded.",
+        "13": "陷阱师可放置隐藏的信息陷阱。玩家在范围内停留足够久后，每轮会被记录一次。若记录人数达到要求，下一次会议将收到随机排序且不含身份的职业列表。"
     }
 }

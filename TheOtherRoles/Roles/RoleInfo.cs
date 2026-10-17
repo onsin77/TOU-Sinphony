@@ -111,6 +111,10 @@ public class RoleInfo
     public static RoleInfo balancer = new("Balancer", Balancer.color, RoleId.Balancer, RoleType.Crewmate);
     public static RoleInfo redemptor = new("Redemptor", Redemptor.color, RoleId.Redemptor, RoleType.Crewmate);
     public static RoleInfo oracle = new("Oracle", Oracle.color, RoleId.Oracle, RoleType.Crewmate);
+    public static RoleInfo imitator = new("Imitator", Imitator.color, RoleId.Imitator, RoleType.Crewmate);
+    public static RoleInfo trapperPlus = new("TrapperPlus", TrapperPlus.color, RoleId.TrapperPlus, RoleType.Crewmate);
+    public static RoleInfo aurial = new("Aurial", Aurial.color, RoleId.Aurial, RoleType.Crewmate);
+    public static RoleInfo cartethyia = new("Cartethyia", Cartethyia.color, RoleId.Cartethyia, RoleType.Crewmate);
 
     // Modifier
     public static RoleInfo assassin = new("Assassin", Assassin.color, RoleId.Assassin, RoleType.Modifier);
@@ -237,6 +241,10 @@ public class RoleInfo
         avenger,
         oracle,
         dreamcatcher,
+        imitator,
+        trapperPlus,
+        aurial,
+        cartethyia,
 
         lover,
         assassin,
@@ -322,6 +330,14 @@ public class RoleInfo
 
         var count = infos.Count; // Save count after modifiers are added so that the role count can be checked
 
+        // 效颦者：显示本体或正在借用的职业，且不再叠加其他身份显示
+        var isImitator = p == Imitator.Player;
+        RoleInfo borrowedInfo = null;
+        var isBorrowing = Imitator.TryGetBorrowedSourceRole(p, out var borrowedRole) && RoleInfoById.TryGetValue(borrowedRole, out borrowedInfo);
+        if (isImitator) infos.Add(imitator);
+        else if (isBorrowing) infos.Add(borrowedInfo);
+        if (isImitator || isBorrowing) return infos;
+
         // Special roles
         if (p == Mimic.mimic) infos.Add(mimic);
         if (p == Phantom.Player) infos.Add(phantom);
@@ -405,6 +421,9 @@ public class RoleInfo
         if (Survivor.Player.Any(x => x.PlayerId == p.PlayerId)) infos.Add(survivor);
         if (Infected.Player.Any(x => x.PlayerId == p.PlayerId)) infos.Add(infected);
         if (p == Oracle.Player) infos.Add(oracle);
+        if (p == TrapperPlus.Player) infos.Add(trapperPlus);
+        if (p == Aurial.aurial) infos.Add(aurial);
+        if (p == Cartethyia.Player) infos.Add(cartethyia);
 
         if (showGhost)
         {

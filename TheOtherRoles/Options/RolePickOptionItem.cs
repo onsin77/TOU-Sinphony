@@ -164,6 +164,11 @@ public class RolePickOptionItem : CustomOption
         PersistFromLocalChange();
     }
 
+    public void ResetToDefaultNoBroadcast()
+    {
+        ApplyFromHost(defaultRoles);
+    }
+
     private void PersistFromLocalChange()
     {
         SavePickToStore();

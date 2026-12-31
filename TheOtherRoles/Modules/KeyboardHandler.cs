@@ -100,6 +100,7 @@ public class ControllerManagerUpdate
     private static void Postfix(ControllerManager __instance)
     {
         UI.Help.HelpScreen.Update();
+        UI.GlobalPresetScreen.Update();
 
         if (PlayerControl.LocalPlayer != null && !(MapBehaviour.Instance && MapBehaviour.Instance.IsOpen) && !ExileController.Instance && Input.GetKeyDown(ModInputManager.helpInput.keyCode))
             UI.Help.HelpScreen.Toggle();

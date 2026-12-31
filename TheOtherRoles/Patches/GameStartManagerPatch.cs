@@ -65,6 +65,8 @@ public class GameStartManagerPatch
                 versionSent = true;
                 shareGameVersion();
             }
+
+            GlobalPresetManager.OnLobbyUpdate();
 #if DEBUG
             return;
 #endif

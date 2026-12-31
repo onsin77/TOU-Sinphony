@@ -13,6 +13,7 @@ internal static class HudManagerStartPatch
     public static CustomButton zoomOutButton;
     public static CustomButton roleSummaryButton;
     public static CustomButton gameModeButton;
+    public static CustomButton globalPresetButton;
     public static CustomButton ghostEngineerButton;
     public static CustomButton engineerRepairButton;
     public static CustomButton sheriffKillButton;
@@ -301,6 +302,31 @@ internal static class HudManagerStartPatch
             buttonText: GetString("gameModeButton")
         )
         { Timer = 0f };
+
+        globalPresetButton = new CustomButton(
+            () =>
+            {
+                Modules.UI.GlobalPresetScreen.Toggle();
+            },
+            () => { return PlayerControl.LocalPlayer && AmongUsClient.Instance?.AmHost == true && LobbyBehaviour.Instance; },
+            () =>
+            {
+                if (PlayerCustomizationMenu.Instance)
+                    Modules.UI.GlobalPresetScreen.Close();
+                globalPresetButton?.SetButtonText(GlobalPresetManager.GetLobbyButtonShortLabel());
+                return true;
+            },
+            () => { },
+            new ResourceSprite("GlobalPresetButton.png", 230f),
+            __instance,
+            __instance.AbilityButton,
+            null,
+            buttonText: GlobalPresetManager.GetLobbyButtonShortLabel()
+        )
+        {
+            Timer = 0f,
+            MaxTimer = 0f
+        };
     }
 
     public static void createButtonsPostfix(HudManager __instance)

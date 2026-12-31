@@ -257,6 +257,7 @@ public abstract class CustomOption
         store.Values[opt.Id] = opt.ToStoreValue();
         store.Dirty = true;
         SaveStoreNow(Preset);
+        GlobalPresetManager.OnModOptionChanged(opt);
     }
 
     protected void LoadValueFromDoc(int preset, object defaultStoreValue)
@@ -476,6 +477,7 @@ public abstract class CustomOption
             store.VanillaBase64 = b64;
             store.Dirty = true;
             SaveStoreNow(Preset);
+            GlobalPresetManager.OnVanillaOptionsChanged();
         }
         catch (Exception e)
         {
@@ -573,7 +575,7 @@ public abstract class CustomOption
     public static void ShareOptionChange(uint optionId)
     {
         if (AmongUsClient.Instance?.AmHost != true) return;
-        var option = Options.FirstOrDefault(x => x.Id == (int)optionId);
+        var option = Options.FirstOrDefault(x => !x.IsText && x.Id == (int)optionId);
         if (option == null) return;
         var writer = StartRPC(CustomRPC.ShareOptions);
         writer.Write((byte)1);
@@ -584,7 +586,7 @@ public abstract class CustomOption
     public static void ShareOptionSelections()
     {
         if (AmongUsClient.Instance?.AmHost != true || PlayerControl.AllPlayerControls.ToList().Count <= 1) return;
-        var list = Options.ToList();
+        var list = Options.Where(o => !o.IsText).ToList();
         while (list.Count > 0)
         {
             var amount = Math.Min(list.Count, 100);

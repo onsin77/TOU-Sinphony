@@ -7,6 +7,7 @@ public class ShipStatusPatch
     public static void ShipStatusStartPrefix(ShipStatus __instance)
     {
         Modules.UI.Help.HelpScreen.Close();
+        GlobalPresetManager.OnGameStart();
 
         if (isFungle)
         {

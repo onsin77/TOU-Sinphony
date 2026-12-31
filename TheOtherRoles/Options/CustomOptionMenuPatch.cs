@@ -64,6 +64,22 @@ internal class GameOptionsMenuStartPatch
                     pasteButtonRenderer.color = Color.white;
             })));
         }));
+
+        if (AmongUsClient.Instance?.AmHost == true && GameObject.Find("GlobalPresetButton") == null)
+        {
+            var gpButton = UObject.Instantiate(template, template.transform.parent);
+            gpButton.transform.localPosition += Vector3.down * 2.4f;
+            gpButton.name = "GlobalPresetButton";
+            var gpPassive = gpButton.GetComponent<PassiveButton>();
+            var gpRenderer = gpButton.GetComponent<SpriteRenderer>();
+            gpRenderer.sprite = new ResourceSprite("GlobalPresetButton.png", 390f);
+            gpPassive.OnClick.RemoveAllListeners();
+            gpPassive.OnClick = new Button.ButtonClickedEvent();
+            gpPassive.OnClick.AddListener((Action)(() =>
+            {
+                Modules.UI.GlobalPresetScreen.Toggle();
+            }));
+        }
     }
 
     private static void createClassicTabs(GameOptionsMenu __instance)
@@ -476,7 +492,11 @@ public static class CustomOptionHostMigrationPatch
 [HarmonyPatch(typeof(InnerNetClient), nameof(InnerNetClient.HostGame))]
 public static class CustomOptionHostGameResetPatch
 {
-    public static void Prefix() => ResetFromTemporaryIfNeeded();
+    public static void Prefix()
+    {
+        ResetFromTemporaryIfNeeded();
+        GlobalPresetManager.OnLeaveRoom();
+    }
 }
 
 [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnDisconnected))]
@@ -486,6 +506,7 @@ public static class CustomOptionDisconnectedResetPresetPatch
     {
         ResetFromTemporaryIfNeeded();
         CustomOptionsLoadInitialOnMenuOpenPatch.loadedThisRoom = false;
+        GlobalPresetManager.OnLeaveRoom();
     }
 }
 
@@ -500,6 +521,7 @@ public static class CustomOptionsLoadInitialOnMenuOpenPatch
         if (GameManager.Instance != null && AmongUsClient.Instance.GameState == InnerNetClient.GameStates.Started) return;
         loadedThisRoom = true;
         LoadInitialOptions();
+        GlobalPresetManager.EnsureAppliedForLobby(broadcast: true);
     }
 }
 
@@ -510,6 +532,7 @@ public static class CustomOptionsSaveOnMenuClosePatch
     {
         if (AmongUsClient.Instance?.AmHost == true) saveVanillaOptions();
         SaveAll();
+        Modules.UI.GlobalPresetScreen.Close();
     }
 }
 

@@ -3101,6 +3101,18 @@
         "0": "Wrong guess (no death)",
         "13": "猜测错误（未死亡）"
     },
+    "GuesserGeneralOptions": {
+        "0": "General Guesser Settings",
+        "13": "通用赌怪设置"
+    },
+    "guesserCanGuessPortalmaker": {
+        "0": "Guessers Can Guess Portalmaker",
+        "13": "赌怪可猜测星门缔造者"
+    },
+    "guesserCanGuessSecurityGuard": {
+        "0": "Guessers Can Guess Security Guard",
+        "13": "赌怪可猜测保安"
+    },
     "TouTitle": {
         "0": "<color=#ff351f>TheOtherUs-Edited</color>",
         "13": "<color=#ff351f>我们的超多职业</color>"

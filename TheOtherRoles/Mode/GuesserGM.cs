@@ -22,6 +22,9 @@ internal class GuesserGM
     public static CustomOption guesserGamemodeHaveModifier;
     public static CustomOption guesserGamemodeNumberOfShots;
     public static CustomOption guesserGamemodeHasMultipleShotsPerMeeting;
+    public static CustomOption guesserGeneralOptions;
+    public static CustomOption guesserCanGuessPortalmaker;
+    public static CustomOption guesserCanGuessSecurityGuard;
 
     public GuesserGM(PlayerControl player)
     {
@@ -72,5 +75,9 @@ internal class GuesserGM
         guesserGamemodeHaveModifier = CustomOption.Create(2004, CustomOptionType.Guesser, "guesserGamemodeHaveModifier", true, guesserEnabled, true);
         guesserGamemodeNumberOfShots = CustomOption.Create(2005, CustomOptionType.Guesser, "guesserGamemodeNumberOfShots", 3f, 1f, 15f, 1f, guesserEnabled);
         guesserGamemodeHasMultipleShotsPerMeeting = CustomOption.Create(2006, CustomOptionType.Guesser, "guesserGamemodeHasMultipleShotsPerMeeting", true, guesserEnabled);
+
+        guesserGeneralOptions = CustomOption.CreateText(CustomOptionType.Guesser, Cs(Color.yellow, "GuesserGeneralOptions"));
+        guesserCanGuessPortalmaker = CustomOption.Create(2020, CustomOptionType.Guesser, "guesserCanGuessPortalmaker", false, guesserGeneralOptions);
+        guesserCanGuessSecurityGuard = CustomOption.Create(2021, CustomOptionType.Guesser, "guesserCanGuessSecurityGuard", false, guesserGeneralOptions);
     }
 }

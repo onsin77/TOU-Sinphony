@@ -366,6 +366,10 @@ public static class Guesser
                     continue;
                 case RoleId.Doomsayer when PlayerControl.LocalPlayer.PlayerId == Doomsayer.doomsayer?.PlayerId:
                     continue;
+                case RoleId.Portalmaker when !Portalmaker.canBeGuessed:
+                    continue;
+                case RoleId.SecurityGuard when !SecurityGuard.canBeGuessed:
+                    continue;
             }
 
             if (Snitch.snitch != null && Snitch.CanGuessIfTasksDone)
@@ -515,6 +519,10 @@ public static class Guesser
         }
         else if ((HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) <= 0 && HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId))
             || (PlayerControl.LocalPlayer == Doomsayer.doomsayer && !Doomsayer.CanShoot))
+            return;
+
+        if ((roleId == (byte)RoleId.Portalmaker && !Portalmaker.canBeGuessed)
+            || (roleId == (byte)RoleId.SecurityGuard && !SecurityGuard.canBeGuessed))
             return;
 
         if (!PlayerControl.LocalPlayer.CanUseMeetingAbility() || dyingTarget == Jailor.Jailed) return;

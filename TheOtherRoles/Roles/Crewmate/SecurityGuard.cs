@@ -17,6 +17,7 @@ public static class SecurityGuard
     public static int rechargedTasks = 3;
     public static int charges = 1;
     public static bool cantMove = true;
+    public static bool canBeGuessed;
     public static Vent ventTarget;
     public static Minigame minigame;
 
@@ -77,5 +78,6 @@ public static class SecurityGuard
         camPrice = CustomOptionHolder.securityGuardCamPrice.GetInt();
         ventPrice = CustomOptionHolder.securityGuardVentPrice.GetInt();
         cantMove = CustomOptionHolder.securityGuardNoMove.GetBool();
+        canBeGuessed = Mode.GuesserGM.guesserCanGuessSecurityGuard.GetBool();
     }
 }

@@ -680,6 +680,8 @@ internal class ExileControllerWrapUpPatch
         Aurial.BeginActionRoundCooldowns();
         TrapperPlus.BeginActionRoundCooldowns();
         Viper.OnRoundStart();
+        // 效颦者：放逐结束后启动已授权的借用（潜艇图走 ExileCutscene 销毁兜底路径，不触发基类 WrapUp）。
+        ImitatorPatches.TryHostStartImitations();
     }
 
     [HarmonyPatch(typeof(ExileController), nameof(ExileController.WrapUp))]

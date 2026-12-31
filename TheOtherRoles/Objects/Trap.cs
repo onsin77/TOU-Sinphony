@@ -1,3 +1,5 @@
+using TheOtherRoles.Attributes;
+
 namespace TheOtherRoles.Objects;
 
 public class Trap : NetworkCustomObject
@@ -7,7 +9,12 @@ public class Trap : NetworkCustomObject
         Register<Trap>((pos, payload) => OwnerFrom(payload) is { } owner ? new Trap(owner, pos) : null);
     }
 
+    // 同一玩家可能同时踩中多个陷阱：用引用计数冻结，避免一个陷阱到期就把还在另一个陷阱里的玩家放开。
+    private static readonly Dictionary<byte, int> activeFreezeCounts = new();
+    private static readonly Dictionary<byte, bool> moveableBeforeTrapFreeze = new();
+
     public List<PlayerControl> trapped = new();
+    private readonly HashSet<byte> activeFrozenTargets = new();
 
     private static Sprite trapSprite = new ResourceSprite("Trapper_Trap_Ingame.png", 300);
     private Arrow arrow = new(Color.blue);
@@ -39,7 +46,7 @@ public class Trap : NetworkCustomObject
 
         _ = new LateTask(() =>
         {
-            if (Renderer == null) return;
+            if (GameObject == null || Renderer == null) return;
             triggerable = true;
             Renderer.color = Color.white;
         }, 5f);
@@ -49,6 +56,10 @@ public class Trap : NetworkCustomObject
     {
         try
         {
+            // 陷阱被清除时立即解冻，避免玩家卡在原地直到超时（甚至永久卡住）
+            foreach (var playerId in activeFrozenTargets.ToArray())
+                ReleaseTarget(playerId);
+            trapped.Clear();
             arrow?.arrow?.Destroy();
         }
         catch { }
@@ -84,16 +95,9 @@ public class Trap : NetworkCustomObject
             SoundEffectsManager.Play("trapperTrap");
         }
 
-        target.moveable = false;
+        t.FreezeTarget(target);
         target.NetTransform.Halt();
         if (PlayerControl.LocalPlayer.PlayerId == t.Owner?.PlayerId) t.arrow.arrow.SetActive(true);
-
-        _ = new LateTask(() =>
-        {
-            target.moveable = true;
-            t.arrow.arrow.SetActive(false);
-            t.triggerable = true;
-        }, Trapper.trapDuration);
 
         t.trapped.Add(target);
 
@@ -113,10 +117,30 @@ public class Trap : NetworkCustomObject
 
             FastDestroyableSingleton<HudManager>.Instance.Chat.AddChat(Trapper.trapper, $"{message}");
         }
+
+        _ = new LateTask(() =>
+        {
+            if (t.GameObject == null) return;
+            if (!t.activeFrozenTargets.Contains(targetId)) return;
+
+            t.ReleaseTarget(targetId);
+            if (t.arrow?.arrow != null)
+            {
+                t.arrow.arrow.SetActive(false);
+                t.triggerable = true;
+            }
+        }, Trapper.trapDuration);
     }
 
     public override void Update()
     {
+        // 效颦者借用期间，原始设陷师的旧陷阱不应继续显示或触发
+        if (Imitator.IsImitating(Trapper.trapper, RoleId.Trapper) && Owner != Trapper.trapper)
+        {
+            GameObject.SetActive(false);
+            return;
+        }
+
         var player = PlayerControl.LocalPlayer;
         if (arrow.arrow.active) arrow.Update();
 
@@ -138,5 +162,46 @@ public class Trap : NetworkCustomObject
                 triggerTrap(player.PlayerId, NetworkId);
             }
         }
+    }
+
+    private void FreezeTarget(PlayerControl target)
+    {
+        if (target == null || !activeFrozenTargets.Add(target.PlayerId)) return;
+
+        if (activeFreezeCounts.TryGetValue(target.PlayerId, out var count))
+        {
+            activeFreezeCounts[target.PlayerId] = count + 1;
+        }
+        else
+        {
+            activeFreezeCounts[target.PlayerId] = 1;
+            moveableBeforeTrapFreeze[target.PlayerId] = target.moveable;
+        }
+        target.moveable = false;
+    }
+
+    private void ReleaseTarget(byte playerId)
+    {
+        if (!activeFrozenTargets.Remove(playerId) || !activeFreezeCounts.TryGetValue(playerId, out var count)) return;
+
+        if (count > 1)
+        {
+            activeFreezeCounts[playerId] = count - 1;
+            return;
+        }
+
+        activeFreezeCounts.Remove(playerId);
+        var moveable = moveableBeforeTrapFreeze.TryGetValue(playerId, out var before) && before;
+        moveableBeforeTrapFreeze.Remove(playerId);
+
+        var target = PlayerById(playerId);
+        if (target != null) target.moveable = moveable;
+    }
+
+    [OnGameStart, OnGameEnd]
+    public static void ResetFreezeState()
+    {
+        activeFreezeCounts.Clear();
+        moveableBeforeTrapFreeze.Clear();
     }
 }

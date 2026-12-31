@@ -13,12 +13,19 @@ internal class IntroCutsceneOnDestroyPatch
         Message($"游戏开始 MapId: {GameOptionsManager.Instance.CurrentGameOptions.MapId}");
         GameDataManager.RecordEvent("GameStart");
         if (ModOption.isCanceled) return;
+        // 整体兜底：Prefix 抛异常会中断原版 OnDestroy 的调用链，场景清理不干净，
+        // 会连锁引发 HudManager.Start/Update、ModManager.LateUpdate 等一连串原生空引用（潜艇图实测出现过）。
+        try
+        {
         // Generate and initialize player icons
+        // 潜艇图等自定义地图加载时会重建相机，这一刻 Camera.main 可能为 null（实测触发过 NRE）。
+        // 相机缺失时用默认视野兜底：图标（纵火狂名单等依赖）照常生成，仅边角位置按 16:9 默认值计算。
+        var mainCamera = Camera.main;
         if (PlayerControl.LocalPlayer != null && HudManager.Instance != null)
         {
             var playerCounter = 0;
-            var aspect = Camera.main.aspect;
-            var safeOrthographicSize = CameraSafeArea.GetSafeOrthographicSize(Camera.main);
+            var aspect = mainCamera != null ? mainCamera.aspect : 16f / 9f;
+            var safeOrthographicSize = mainCamera != null ? CameraSafeArea.GetSafeOrthographicSize(mainCamera) : 3f;
             var xpos = 1.75f - (safeOrthographicSize * aspect * 1.70f);
             var ypos = 0.15f - (safeOrthographicSize * 1.7f);
             bottomLeft = new Vector3(xpos / 2, ypos / 2, -61f);
@@ -132,6 +139,11 @@ internal class IntroCutsceneOnDestroyPatch
 
         Berserker.Timer = 0;
         ModOption.firstKillName = "";
+        }
+        catch (Exception e)
+        {
+            Error($"Intro 结算处理失败（已跳过，不影响游戏启动）: {e}", "Intro");
+        }
     }
 
     public static void Postfix(IntroCutscene __instance)

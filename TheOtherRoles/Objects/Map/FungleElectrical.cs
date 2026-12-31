@@ -103,7 +103,9 @@ public static class MapLoader
             }
             else
             {
-                Error($"Failed to load map at ShipPrefabs[{i}]");
+                // 潜艇等自定义地图的 prefab 在标题界面通常不可用，预加载失败属预期：
+                // 进游戏后由游戏本体自行加载该地图，不影响游玩。
+                Warn($"ShipPrefabs[{i}] 预加载失败（自定义地图属预期，不影响游玩）");
             }
         }
     }

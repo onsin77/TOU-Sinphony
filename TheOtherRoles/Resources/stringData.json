@@ -3265,6 +3265,10 @@
         "0": "Applied to {0} ({1} updated, {2} skipped for version compatibility).",
         "13": "已应用到 {0}（改动 {1} 项，跨版本兼容跳过 {2} 项）"
     },
+    "guesserGamemodeGuesserCanBeGuessed": {
+        "0": "Crew-side Guessers Can Be Guessed",
+        "13": "好人赌怪可被赌怪猜死"
+    },
     "TouTitle": {
         "0": "<color=#ff351f>TheOtherUs-Edited</color>",
         "13": "<color=#ff351f>我们的超多职业</color>"
@@ -4536,6 +4540,10 @@
     "TrapperPlus.Report.Roles": {
         "0": "Trap Report: Roles detected: {0}",
         "13": "陷阱报告：检测到的职业：{0}。"
+    },
+    "GuesserUI.GuesserGMRole": {
+        "0": "Guesser",
+        "13": "赌怪"
     },
     "colorSalmon": {
         "0": "Salmon",

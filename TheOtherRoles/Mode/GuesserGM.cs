@@ -7,6 +7,10 @@ internal class GuesserGM
     public static List<GuesserGM> guessers = new();
     public static Color color = new Color32(255, 255, 0, byte.MaxValue);
 
+    // 赌怪模式伪职业号:猜测 UI 的"赌怪"专用条目。走 SchrodingersCat 猫状态(220+)同款旁路,
+    // 不能与 RoleId 枚举(最大 203)或 CatState(220-230)冲突,取 250。
+    public const byte GuessEntryRoleId = 250;
+
     public PlayerControl guesser;
     public int shots = guesserGamemodeNumberOfShots.GetInt();
 
@@ -22,6 +26,8 @@ internal class GuesserGM
     public static CustomOption guesserGamemodeHaveModifier;
     public static CustomOption guesserGamemodeNumberOfShots;
     public static CustomOption guesserGamemodeHasMultipleShotsPerMeeting;
+    // 好人阵营赌怪可被其他赌怪猜死(命中判定见 Guesser.CheckGuesserShoot 的伪职业分支)
+    public static CustomOption guesserGamemodeGuesserCanBeGuessed;
 
     public GuesserGM(PlayerControl player)
     {
@@ -72,5 +78,6 @@ internal class GuesserGM
         guesserGamemodeHaveModifier = CustomOption.Create(2004, CustomOptionType.Guesser, "guesserGamemodeHaveModifier", true, guesserEnabled, true);
         guesserGamemodeNumberOfShots = CustomOption.Create(2005, CustomOptionType.Guesser, "guesserGamemodeNumberOfShots", 3f, 1f, 15f, 1f, guesserEnabled);
         guesserGamemodeHasMultipleShotsPerMeeting = CustomOption.Create(2006, CustomOptionType.Guesser, "guesserGamemodeHasMultipleShotsPerMeeting", true, guesserEnabled);
+        guesserGamemodeGuesserCanBeGuessed = CustomOption.Create(2008, CustomOptionType.Guesser, "guesserGamemodeGuesserCanBeGuessed", true, guesserEnabled);
     }
 }

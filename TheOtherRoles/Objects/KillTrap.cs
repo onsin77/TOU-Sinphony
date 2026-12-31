@@ -154,14 +154,16 @@ public class KillTrap : NetworkCustomObject
                 {
                     // 正常にキルが発生する場合の処理
                     target.moveable = true;
-                    if (PlayerControl.LocalPlayer == trap.Owner)
+                    // 击杀由房主执行：设陷师本人可能是机器人/已掉线，缺少本地客户端时
+                    // 旧逻辑（只有设陷师客户端才能触发）会导致受害者永远不死。
+                    if (AmongUsClient.Instance.AmHost && trap.Owner != null)
                     {
                         var writer = StartRPC(CustomRPC.TrapperKill);
-                        writer.Write(PlayerControl.LocalPlayer.PlayerId);
+                        writer.Write(trap.Owner.PlayerId);
                         writer.Write(target.PlayerId);
                         writer.Write(trapId);
                         writer.EndRPC();
-                        trapKill(PlayerControl.LocalPlayer, target, trapId);
+                        trapKill(trap.Owner, target, trapId);
                     }
                 }
                 else
@@ -195,11 +197,11 @@ public class KillTrap : NetworkCustomObject
 
     public override void Update()
     {
-        bool canSee = isTriggered || PlayerControl.LocalPlayer.IsImpostor() || CanSeeGhostInfo;
-        var opacity = canSee ? 1.0f : 0.0f;
-
-        if (Renderer != null)
-            Renderer.material.color = Color.Lerp(Palette.ClearWhite, Palette.White, opacity);
+        // 陷阱只对特定阵营可见：伪装者、已触发（受害者/赶来的救援者）与幽灵。
+        // 用 Renderer.enabled 而不是材质透明度，避免着色器差异导致“隐身”失效或覆盖未激活时的半透明效果。
+        var canSee = isTriggered || PlayerControl.LocalPlayer.IsImpostor() || CanSeeGhostInfo;
+        if (Renderer != null && Renderer.enabled != canSee)
+            Renderer.enabled = canSee;
 
         if (GameObject != null && isTriggered && !InMeeting)
         {

@@ -19,8 +19,8 @@ public sealed class InfoTrap : NetworkCustomObject
 
     private readonly Dictionary<byte, float> dwellSeconds = new();
     private readonly HashSet<byte> completedTargets = new();
-    private LineRenderer rangeRenderer;
-    private Material rangeMaterial;
+    private SpriteRenderer rangeRenderer;
+    private static Sprite ringSprite;
 
     public byte OwnerId { get; }
     public float Radius { get; }
@@ -80,11 +80,6 @@ public sealed class InfoTrap : NetworkCustomObject
 
     public override void OnDestroy()
     {
-        if (rangeMaterial != null)
-        {
-            UObject.Destroy(rangeMaterial);
-            rangeMaterial = null;
-        }
         base.OnDestroy();
     }
 
@@ -153,41 +148,61 @@ public sealed class InfoTrap : NetworkCustomObject
         GameObject.transform.localScale = new Vector3(scaleX, scaleY, 1f);
     }
 
-    private LineRenderer CreateRangeRenderer()
+    private SpriteRenderer CreateRangeRenderer()
     {
         var rangeObject = new GameObject("InfoTrap Range") { layer = 11 };
         rangeObject.transform.SetParent(GameObject.transform, false);
-        rangeObject.transform.localPosition = new Vector3(0f, 0f, -0.01f);
 
+        // 父物体为贴合标记图被缩放过，这里反向补偿，使圆环世界直径恰好等于 2*Radius。
         var parentScale = GameObject.transform.localScale;
-        rangeObject.transform.localScale = new Vector3(
-            parentScale.x > 0f ? 1f / parentScale.x : 1f,
-            parentScale.y > 0f ? 1f / parentScale.y : 1f,
-            1f);
+        var sx = parentScale.x > 0f ? parentScale.x : 1f;
+        var sy = parentScale.y > 0f ? parentScale.y : 1f;
+        rangeObject.transform.localScale = new Vector3(2f * Radius / sx, 2f * Radius / sy, 1f);
+        rangeObject.transform.localPosition = new Vector3(0f, 0f, 0.01f);
 
-        var line = rangeObject.AddComponent<LineRenderer>();
-        var shader = Shader.Find("Sprites/Default");
-        if (shader != null)
+        var renderer = rangeObject.AddComponent<SpriteRenderer>();
+        renderer.sprite = GetRingSprite();
+        renderer.color = new Color(1f, 0.92f, 0.2f, 0.5f);
+        renderer.sortingOrder = 100;
+        return renderer;
+    }
+
+    /// <summary>
+    /// 运行时生成黄色圆环贴图。原先用 LineRenderer + Shader.Find，IL2CPP 下着色器可能取不到，
+    /// 圆环会完全不可见；SpriteRenderer 走精灵管线，稳定可见。
+    /// </summary>
+    private static Sprite GetRingSprite()
+    {
+        if (ringSprite != null) return ringSprite;
+
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {
-            rangeMaterial = new Material(shader);
-            line.sharedMaterial = rangeMaterial;
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave | HideFlags.DontSaveInEditor
+        };
+
+        var center = (size - 1) * 0.5f;
+        var outer = size * 0.5f - 1f;
+        var inner = outer * 0.86f;
+        var pixels = new Color32[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var dx = x - center;
+                var dy = y - center;
+                var distance = Mathf.Sqrt(dx * dx + dy * dy);
+                var inside = distance <= outer && distance >= inner;
+                pixels[y * size + x] = new Color32(255, 235, 40, inside ? (byte)255 : (byte)0);
+            }
         }
 
-        line.useWorldSpace = false;
-        line.loop = true;
-        line.positionCount = 96;
-        line.startWidth = 0.035f;
-        line.endWidth = 0.035f;
-        line.numCornerVertices = 2;
-        line.numCapVertices = 2;
-        line.startColor = Color.yellow.SetAlpha(0.35f);
-        line.endColor = Color.yellow.SetAlpha(0.35f);
-
-        for (var i = 0; i < 96; i++)
-        {
-            var angle = i * Mathf.PI * 2f / 96f;
-            line.SetPosition(i, new Vector3(Mathf.Cos(angle) * Radius, Mathf.Sin(angle) * Radius, 0f));
-        }
-        return line;
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        ringSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        ringSprite.hideFlags = HideFlags.HideAndDontSave | HideFlags.DontSaveInEditor;
+        return ringSprite;
     }
 }

@@ -24,7 +24,8 @@ public static class Trapper
         rechargeTasksNumber = CustomOptionHolder.trapperRechargeTasksNumber.GetInt();
         rechargedTasks = CustomOptionHolder.trapperRechargeTasksNumber.GetInt();
         charges = CustomOptionHolder.trapperMaxCharges.GetInt() / 2;
-        trapCountToReveal = CustomOptionHolder.trapperTrapNeededTriggerToReveal.GetInt();
+        // 存档预设里出现过 0（超出选项自身 1-5 范围），neededCount=0 会导致任何人数踩中都永不达标
+        trapCountToReveal = Math.Max(1, CustomOptionHolder.trapperTrapNeededTriggerToReveal.GetInt());
         infoType = CustomOptionHolder.trapperInfoType.GetSelection();
         trapDuration = CustomOptionHolder.trapperTrapDuration.GetFloat();
     }

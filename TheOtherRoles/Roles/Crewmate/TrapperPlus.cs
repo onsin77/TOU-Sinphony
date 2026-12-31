@@ -102,8 +102,20 @@ public static class TrapperPlus
         if (!owner.IsAlive() || !owner.CanMove || !InGame || Helpers.InMeeting || ExileController.Instance != null) return;
         if (!CanPlaceTrap(owner)) return;
 
+        // 位置校验：防止客户端伪造跨图落点（与 PlaceLocalInfoTrap 使用同一 transform.position 坐标系，并留足网络延迟余量）
+        var distance = Vector2.Distance(owner.transform.position, position);
+        if (distance > 2.5f)
+        {
+            Message($"信息陷阱放置被拒绝: 落点距离过远 ({distance:0.00})", "TrapperPlus");
+            return;
+        }
+
         var now = Time.realtimeSinceStartup;
-        if (lastPlacementAt.TryGetValue(owner.PlayerId, out var last) && now - last < cooldown) return;
+        if (lastPlacementAt.TryGetValue(owner.PlayerId, out var last) && now - last < cooldown)
+        {
+            Message($"信息陷阱放置被拒绝: 冷却中 (剩余 {cooldown - (now - last):0.0}s)", "TrapperPlus");
+            return;
+        }
         lastPlacementAt[owner.PlayerId] = now;
 
         var trap = new InfoTrap(owner, position);

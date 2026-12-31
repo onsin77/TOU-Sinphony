@@ -493,6 +493,49 @@ public static class Guesser
             i[(int)team]++;
             ind++;
         }
+        // 赌怪模式专属条目:"赌怪"(伪职业 GuesserGM.GuessEntryRoleId,复用猫状态按钮的旁路机制)。
+        // 命中=目标是 GM 名单上的船员侧赌怪;对别人按"赌怪"=猜错,猜测者自杀(与全部猜测规则一致)。
+        if (!isWitchSpelledGuess && HandleGuesser.isGuesserGm && GuesserGM.guesserGamemodeGuesserCanBeGuessed.GetBool())
+        {
+            var gmTeam = RoleType.Crewmate;
+            var gmButtonParent = new GameObject().transform;
+            gmButtonParent.SetParent(container);
+            var gmButton = UObject.Instantiate(buttonTemplate, gmButtonParent);
+            gmButton.FindChild("ControllerHighlight").gameObject.SetActive(false);
+            var gmButtonMask = UObject.Instantiate(maskTemplate, gmButtonParent);
+            var gmLabel = UObject.Instantiate(textTemplate, gmButton);
+            gmButton.GetComponent<SpriteRenderer>().sprite = ShipStatus.Instance.CosmeticsCache.GetNameplate("nameplate_NoPlate").Image;
+            if (!RoleButtons.ContainsKey(gmTeam)) RoleButtons.Add(gmTeam, new());
+            RoleButtons[gmTeam].Add(gmButton);
+            buttons.Add(gmButton);
+            int gmRow = i[(int)gmTeam] / 5;
+            int gmCol = i[(int)gmTeam] % 5;
+            gmButtonParent.localPosition = new Vector3(-3.47f + (1.75f * gmCol), 1.5f - (0.45f * gmRow), -200f);
+            gmButtonParent.localScale = new Vector3(0.55f, 0.55f, 1f);
+            gmLabel.text = Cs(GuesserGM.color, GetString("GuesserUI.GuesserGMRole"));
+            gmLabel.alignment = TextAlignmentOptions.Center;
+            gmLabel.transform.localPosition = new Vector3(0, 0, gmLabel.transform.localPosition.z);
+            gmLabel.transform.localScale *= 1.6f;
+            gmLabel.autoSizeTextContainer = true;
+            i[(int)gmTeam]++;
+
+            gmButton.GetComponent<PassiveButton>().OnClick.RemoveAllListeners();
+            gmButton.GetComponent<PassiveButton>().OnClick.AddListener((Action)(() =>
+            {
+                if (PlayerControl.LocalPlayer.IsDead()) return;
+
+                if (selectedButton != gmButton)
+                {
+                    selectedButton = gmButton;
+                    buttons.ForEach(x => x.GetComponent<SpriteRenderer>().color = x == selectedButton ? Color.red : Color.white);
+                }
+                else
+                {
+                    var focusedTarget = PlayerById(__instance.playerStates[buttonTarget].TargetPlayerId);
+                    CheckGuesserShoot(focusedTarget, GuesserGM.GuessEntryRoleId, __instance);
+                }
+            }));
+        }
         guesserSelectRole(isWitchSpelledGuess ? RoleType.Impostor : RoleType.Crewmate);
         ReloadPage();
     }
@@ -539,6 +582,19 @@ public static class Guesser
                 dyingTarget = target;
                 continue;
             }
+        }
+
+        // 赌怪模式伪职业(GuesserGM.GuessEntryRoleId=250):命中=GM 名单上的船员侧赌怪。
+        // 上面的猫状态分支对 250 不会匹配(猫状态只有 220-230),只 continue,与此判定互不干扰;
+        // 未命中则 dyingTarget 保持本地玩家 = 猜错自杀,与全部猜测规则一致。
+        if (!isWitchSpelledGuess
+            && roleId == GuesserGM.GuessEntryRoleId
+            && HandleGuesser.isGuesserGm
+            && GuesserGM.guesserGamemodeGuesserCanBeGuessed.GetBool()
+            && HandleGuesser.isGuesser(target.PlayerId)
+            && mainRoleInfo.Any(r => r.roleType == RoleType.Crewmate))
+        {
+            dyingTarget = target;
         }
 
         if (Medic.GuessShield && target == Medic.shielded)
@@ -819,8 +875,9 @@ public static class Guesser
         }
 
         // remove shoot button from targets for all guessers and close their guesserUI
-        if (GuesserGM.isGuesser(PlayerControl.LocalPlayer.PlayerId) && PlayerControl.LocalPlayer != guesser && !PlayerControl.LocalPlayer.Data.IsDead &&
-            GuesserGM.remainingShots(PlayerControl.LocalPlayer.PlayerId) > 0 && MeetingHud.Instance)
+        var localHasShootButtons = (HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId) && HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) > 0)
+            || (Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer) && Witch.GetSpelledGuessRemaining(PlayerControl.LocalPlayer.PlayerId) > 0);
+        if (localHasShootButtons && PlayerControl.LocalPlayer != guesser && !PlayerControl.LocalPlayer.Data.IsDead && MeetingHud.Instance)
         {
             MeetingHud.Instance.playerStates.ToList().ForEach(x =>
             {
@@ -857,7 +914,12 @@ public static class Guesser
         if (CanSeeGhostInfo || PlayerControl.LocalPlayer == guesser || ModOption.DebugMode)
         {
             var msg = "";
-            if (guessedRoleId >= (byte)SchrodingersCat.CatState.None)
+            if (guessedRoleId == GuesserGM.GuessEntryRoleId)
+            {
+                // 赌怪模式伪职业名(必须在猫状态分支之前,否则 >=220 会被误标成猫状态)
+                msg = string.Format(GetString("GuesserUI.GuessChat"), guesser.Data.PlayerName, guessedTarget.Data.PlayerName, GetString("GuesserUI.GuesserGMRole"));
+            }
+            else if (guessedRoleId >= (byte)SchrodingersCat.CatState.None)
             {
                 var state = (SchrodingersCat.CatState)guessedRoleId;
 

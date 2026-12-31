@@ -172,16 +172,13 @@ public enum CustomRPC : byte
     NetworkObjectSpawn,
     ShareRolePicks,
 
-    // 新职业：效颦者 / 陷阱师 / 灵光师 / 卡提希娅
+    // 新职业：效颦者 / 陷阱师 / 灵光师
     SetImitatorTarget,
     StartImitation,
     EndImitation,
     PlaceInfoTrap,
     TriggerInfoTrap,
     AurialRadiate,
-    CartethyiaSetShadow,
-    CartethyiaPromoteSword,
-    CartethyiaFinalJudgment,
 }
 
 public static class RPCProcedure
@@ -560,9 +557,6 @@ public static class RPCProcedure
                 break;
             case RoleId.Aurial:
                 Aurial.aurial = player;
-                break;
-            case RoleId.Cartethyia:
-                Cartethyia.Player = player;
                 break;
             case RoleId.SoulSight:
                 SoulSight.Player = player;
@@ -1033,9 +1027,6 @@ public static class RPCProcedure
                 break;
             case RoleId.Aurial:
                 if (reset) Aurial.clearAndReload();
-                break;
-            case RoleId.Cartethyia:
-                if (reset) Cartethyia.clearAndReload();
                 break;
             case RoleId.InfoSleuth:
                 break;
@@ -1692,7 +1683,6 @@ public static class RPCProcedure
         if (player == Imitator.Player) Imitator.clearAndReload();
         if (player == TrapperPlus.Player) TrapperPlus.clearAndReload();
         if (player == Aurial.aurial) Aurial.clearAndReload();
-        if (player == Cartethyia.cartethyia) Cartethyia.clearAndReload();
 
         // Impostor roles
         if (player == Glitch.Player) Glitch.clearAndReload();
@@ -3069,7 +3059,7 @@ internal class RPCHandlerPatch
                 NetworkCustomObject.HandleSpawn(reader.ReadString(), reader.ReadUInt16(), reader.ReadVector3(), reader.ReadBytesAndSize());
                 break;
 
-            // 新职业：效颦者 / 陷阱师 / 灵光师 / 卡提希娅
+            // 新职业：效颦者 / 陷阱师 / 灵光师
             case CustomRPC.SetImitatorTarget:
                 ImitatorPatches.HandleSelectionRpc(__instance, reader);
                 break;
@@ -3098,42 +3088,6 @@ internal class RPCHandlerPatch
             case CustomRPC.AurialRadiate:
                 Aurial.HandleRadiationRpc(__instance, reader);
                 break;
-            case CustomRPC.CartethyiaSetShadow:
-            {
-                try
-                {
-                    Cartethyia.ApplyShadow(reader.ReadByte());
-                }
-                catch (Exception e)
-                {
-                    Error($"RPC CartethyiaSetShadow: {e}");
-                }
-                break;
-            }
-            case CustomRPC.CartethyiaPromoteSword:
-            {
-                try
-                {
-                    Cartethyia.PromoteSword(reader.ReadByte());
-                }
-                catch (Exception e)
-                {
-                    Error($"RPC CartethyiaPromoteSword: {e}");
-                }
-                break;
-            }
-            case CustomRPC.CartethyiaFinalJudgment:
-            {
-                try
-                {
-                    Cartethyia.ExecuteFinalJudgment(reader.ReadByte());
-                }
-                catch (Exception e)
-                {
-                    Error($"RPC CartethyiaFinalJudgment: {e}");
-                }
-                break;
-            }
             case CustomRPC.GuesserMessage:
                 Guesser.seedGuessChat(reader.ReadPlayer(), reader.ReadPlayer(), reader.ReadByte(), false, reader.ReadString());
                 break;

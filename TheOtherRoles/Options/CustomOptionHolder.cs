@@ -594,11 +594,6 @@ public class CustomOptionHolder
     public static CustomOption aurialVision;
     public static CustomOption aurialAffectedByVortox;
 
-    public static CustomOption cartethyiaSpawnRate;
-    public static CustomOption cartethyiaSwordsRequired;
-    public static CustomOption cartethyiaAbilityTriggersSword;
-    public static CustomOption cartethyiaMarkCooldown;
-
     public static CustomOption bodyGuardSpawnRate;
     public static CustomOption bodyGuardResetTargetAfterMeeting;
     public static CustomOption bodyGuardShowShielded;
@@ -1574,11 +1569,6 @@ public class CustomOptionHolder
         aurialVision = Create(304504, Types.Crewmate, "aurialVision",
             Enumerable.Range(2, 19).Select(value => $"{value * 5}%").ToArray(), 5, aurialSpawnRate);
         aurialAffectedByVortox = Create(304505, Types.Crewmate, "aurialAffectedByVortox", false, aurialSpawnRate);
-
-        cartethyiaSpawnRate = CreateRoleOption(304600, Types.Crewmate, Cs(Cartethyia.color, "Cartethyia"), rates, RoleId.Cartethyia, null, true);
-        cartethyiaSwordsRequired = Create(304601, Types.Crewmate, "cartethyiaSwordsRequired", 2f, 1f, 5f, 1f, cartethyiaSpawnRate);
-        cartethyiaAbilityTriggersSword = Create(304602, Types.Crewmate, "cartethyiaAbilityTriggersSword", true, cartethyiaSpawnRate);
-        cartethyiaMarkCooldown = Create(304603, Types.Crewmate, "cartethyiaMarkCooldown", 10f, 5f, 120f, 2.5f, cartethyiaSpawnRate);
 
         bodyGuardSpawnRate = CreateRoleOption(303400, Types.Crewmate, Cs(BodyGuard.color, "BodyGuard"), rates, RoleId.BodyGuard, null, true);
         bodyGuardResetTargetAfterMeeting = Create(303401, Types.Crewmate, "bodyGuardResetTargetAfterMeeting", true, bodyGuardSpawnRate);

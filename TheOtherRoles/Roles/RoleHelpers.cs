@@ -108,7 +108,6 @@ public enum RoleId
     Imitator,
     TrapperPlus,
     Aurial,
-    Cartethyia,
 
     // Modifier ---
     Lover = 150,
@@ -801,7 +800,6 @@ public static class RoleHelpers
             { RoleId.Imitator, CustomOptionHolder.imitatorSpawnRate.GetSelection() },
             { RoleId.TrapperPlus, CustomOptionHolder.trapperPlusSpawnRate.GetSelection() },
             { RoleId.Aurial, CustomOptionHolder.aurialSpawnRate.GetSelection() },
-            { RoleId.Cartethyia, CustomOptionHolder.cartethyiaSpawnRate.GetSelection() },
 
             { RoleId.WolfLord, CustomOptionHolder.wolfLordSpawnRate.GetSelection() },
             { RoleId.Blackmailer, CustomOptionHolder.blackmailerSpawnRate.GetSelection() },
@@ -971,7 +969,6 @@ public static class RoleHelpers
         Imitator.ClearAndReload();
         TrapperPlus.ClearAndReload();
         Aurial.ClearAndReload();
-        Cartethyia.ClearAndReload();
         Gaoler.ClearAndReload();
 
         // Modifier

@@ -91,7 +91,6 @@ internal static class HudManagerStartPatch
     public static CustomButton trapperButton;
     public static CustomButton trapperPlusButton;
     public static CustomButton aurialRadiateButton;
-    public static CustomButton cartethyiaMarkButton;
     public static CustomButton prophetButton;
     public static CustomButton terroristButton;
     public static CustomButton defuseButton;
@@ -220,7 +219,6 @@ internal static class HudManagerStartPatch
         trapperButton.MaxTimer = Trapper.cooldown;
         trapperPlusButton.MaxTimer = TrapperPlus.cooldown;
         aurialRadiateButton.MaxTimer = Aurial.cooldown;
-        cartethyiaMarkButton.MaxTimer = Cartethyia.markCooldown;
         terroristButton.MaxTimer = Terrorist.bombCooldown;
         defuseButton.MaxTimer = defuseButton.Timer = 0f;
         bandLeaderKeyboardistButton.MaxTimer = 0f;
@@ -5021,35 +5019,6 @@ internal static class HudManagerStartPatch
             __instance.AbilityButton,
             abilityInput.keyCode,
             buttonText: GetString("aurialRadiateText")
-        );
-
-        // 卡提希娅按钮
-        cartethyiaMarkButton = new(
-            () =>
-            {
-                if (Cartethyia.currentTarget == null || CheckUseAbility(PlayerControl.LocalPlayer, Cartethyia.currentTarget)) return;
-
-                var writer = StartRPC(CustomRPC.CartethyiaSetShadow);
-                writer.Write(Cartethyia.currentTarget.PlayerId);
-                writer.EndRPC();
-                Cartethyia.ApplyShadow(Cartethyia.currentTarget.PlayerId);
-                cartethyiaMarkButton.Timer = cartethyiaMarkButton.MaxTimer;
-                Cartethyia.currentTarget = null;
-            },
-            () => Cartethyia.Player != null && Cartethyia.Player == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead,
-            () =>
-            {
-                Cartethyia.currentTarget = SetTarget();
-                SetPlayerOutline(Cartethyia.currentTarget, Cartethyia.color);
-                cartethyiaMarkButton.showTargetNameOnButton(Cartethyia.currentTarget);
-                return Cartethyia.currentTarget != null && PlayerControl.LocalPlayer.CanMove;
-            },
-            () => { cartethyiaMarkButton.Timer = cartethyiaMarkButton.MaxTimer; },
-            Cartethyia.buttonSprite,
-            __instance,
-            __instance.KillButton,
-            modKillInput.keyCode,
-            buttonText: GetString("cartethyiaMarkText")
         );
 
         soulSightButton = new(

@@ -110,7 +110,7 @@ public static class TrapperPlus
         NetworkCustomObject.NetworkSpawn(trap, [owner.PlayerId]);
     }
 
-    /// <summary>所有客户端在陷阱生成时同步扣减剩余次数（房主经 NetworkSpawn，其余客户端经生成广播）。</summary>
+    /// <summary>房主与非房主客户端在 InfoTrap 构造时各调用一次，同步扣减剩余次数。</summary>
     internal static void NotifyTrapPlaced(byte ownerId)
     {
         var state = GetOrCreateState(ownerId);

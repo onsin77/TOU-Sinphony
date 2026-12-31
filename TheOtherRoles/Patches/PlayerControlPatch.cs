@@ -379,8 +379,6 @@ public static class PlayerDiePatch
 {
     public static void Postfix(PlayerControl __instance)
     {
-        Cartethyia.OnPlayerDeath(__instance);
-
         Sheriff.deputyCheckPromotion();
 
         if (!InGame || PlayerControl.LocalPlayer != __instance) return;
@@ -407,9 +405,6 @@ public static class MurderPlayerPatch
 {
     public static bool Prefix(PlayerControl __instance, [HarmonyArgument(0)] PlayerControl target)
     {
-        // 卡提希娅：被剑影标记者发动击杀时，其剑影升华为审判之剑
-        if (__instance != null && target != null && __instance != target) Cartethyia.OnKillInitiated(__instance);
-
         if (SchrodingersCat.Player != null && target == SchrodingersCat.Player && SchrodingersCat.remainingChange > 0)
         {
             var role = RoleInfo.getRoleInfoForPlayer(__instance, false, false).FirstOrDefault();
@@ -950,7 +945,6 @@ public static class DisconnectPatch
             var wasAurial = player == Aurial.aurial;
 
             Imitator.NotifyPlayerStateChanged(player.PlayerId);
-            Cartethyia.OnPlayerDeath(player);
             TrapperPlus.RemoveOwnerState(player);
 
             if (wasTrapperPlus && player == TrapperPlus.Player) TrapperPlus.clearAndReload();

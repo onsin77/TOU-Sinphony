@@ -11,9 +11,7 @@ public sealed class InfoTrap : NetworkCustomObject
         Register<InfoTrap>((pos, payload) =>
         {
             var owner = OwnerFrom(payload);
-            if (owner == null) return null;
-            TrapperPlus.NotifyTrapPlaced(owner.PlayerId);
-            return new InfoTrap(owner, pos);
+            return owner == null ? null : new InfoTrap(owner, pos);
         });
     }
 
@@ -36,13 +34,14 @@ public sealed class InfoTrap : NetworkCustomObject
 
         GameObject.layer = 11;
         GameObject.name = $"InfoTrap {Id}";
-        GameObject.transform.position = new Vector3(position.x, position.y, position.y + 0.001f);
+        GameObject.transform.position = new Vector3(position.x, position.y, (position.y / 1000f) + 0.001f);
 
         Renderer.sprite = trapSprite;
         Renderer.color = Color.white.SetAlpha(0.55f);
         ResizeMarker();
         rangeRenderer = CreateRangeRenderer();
         RefreshVisibility();
+        TrapperPlus.NotifyTrapPlaced(OwnerId);
     }
 
     public static new InfoTrap Find(ushort networkId) => Find<InfoTrap>(networkId);

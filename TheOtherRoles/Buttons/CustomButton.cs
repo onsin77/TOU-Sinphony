@@ -225,14 +225,6 @@ public class CustomButton
             if (isHandcuffed) return;
 
             OnClick();
-            try
-            {
-                Cartethyia.OnLocalAbilityUsed();
-            }
-            catch (Exception e)
-            {
-                Error($"Cartethyia.OnLocalAbilityUsed hook: {e}");
-            }
         }
         else if (!IsEffectActive && Timer >= 0)
         {

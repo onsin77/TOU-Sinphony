@@ -114,7 +114,6 @@ public class RoleInfo
     public static RoleInfo imitator = new("Imitator", Imitator.color, RoleId.Imitator, RoleType.Crewmate);
     public static RoleInfo trapperPlus = new("TrapperPlus", TrapperPlus.color, RoleId.TrapperPlus, RoleType.Crewmate);
     public static RoleInfo aurial = new("Aurial", Aurial.color, RoleId.Aurial, RoleType.Crewmate);
-    public static RoleInfo cartethyia = new("Cartethyia", Cartethyia.color, RoleId.Cartethyia, RoleType.Crewmate);
 
     // Modifier
     public static RoleInfo assassin = new("Assassin", Assassin.color, RoleId.Assassin, RoleType.Modifier);
@@ -244,7 +243,6 @@ public class RoleInfo
         imitator,
         trapperPlus,
         aurial,
-        cartethyia,
 
         lover,
         assassin,
@@ -423,7 +421,6 @@ public class RoleInfo
         if (p == Oracle.Player) infos.Add(oracle);
         if (p == TrapperPlus.Player) infos.Add(trapperPlus);
         if (p == Aurial.aurial) infos.Add(aurial);
-        if (p == Cartethyia.Player) infos.Add(cartethyia);
 
         if (showGhost)
         {

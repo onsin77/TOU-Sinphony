@@ -213,8 +213,7 @@ public enum CustomDeathReason
     AvengerFail,
     Poverty,
     Dreamcrush,
-    Dreamlink,
-    Judgment
+    Dreamlink
 }
 
 public readonly struct DeathRecord

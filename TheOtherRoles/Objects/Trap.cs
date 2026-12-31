@@ -52,6 +52,25 @@ public class Trap : NetworkCustomObject
         }, 5f);
     }
 
+    public override void OnMeetingStart()
+    {
+        // 会议开始时清空冻结计数（不主动把 moveable 设为 true，避免在会议中解锁移动）
+        foreach (var playerId in activeFrozenTargets.ToArray())
+        {
+            if (activeFreezeCounts.TryGetValue(playerId, out var count))
+            {
+                if (count > 1) activeFreezeCounts[playerId] = count - 1;
+                else
+                {
+                    activeFreezeCounts.Remove(playerId);
+                    moveableBeforeTrapFreeze.Remove(playerId);
+                }
+            }
+        }
+        activeFrozenTargets.Clear();
+        if (arrow?.arrow != null) arrow.arrow.SetActive(false);
+    }
+
     public override void OnDestroy()
     {
         try
@@ -120,15 +139,12 @@ public class Trap : NetworkCustomObject
 
         _ = new LateTask(() =>
         {
-            if (t.GameObject == null) return;
+            if (t.GameObject == null || InMeeting) return;
             if (!t.activeFrozenTargets.Contains(targetId)) return;
 
             t.ReleaseTarget(targetId);
-            if (t.arrow?.arrow != null)
-            {
-                t.arrow.arrow.SetActive(false);
-                t.triggerable = true;
-            }
+            if (t.arrow?.arrow != null) t.arrow.arrow.SetActive(false);
+            t.triggerable = true;
         }, Trapper.trapDuration);
     }
 
@@ -195,7 +211,8 @@ public class Trap : NetworkCustomObject
         moveableBeforeTrapFreeze.Remove(playerId);
 
         var target = PlayerById(playerId);
-        if (target != null) target.moveable = moveable;
+        if (target != null && !InMeeting && ExileController.Instance == null && !KillTrap.isTrapped(target))
+            target.moveable = moveable;
     }
 
     [OnGameStart, OnGameEnd]

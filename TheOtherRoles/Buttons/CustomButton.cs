@@ -350,11 +350,13 @@ public class CustomButton
         }
 
         var killtime = time == -1f ? ModOption.KillCooldown : time;
+        var modifiedKillTime = GetModifiedKillCooldown(killtime);
         PlayerControl.LocalPlayer.SetKillTimer(killtime);
         Message($"SetKillTimer {killtime}", "CustomButton");
         _ = new LateTask(() =>
         {
-            if (PlayerControl.LocalPlayer.killTimer > killtime) PlayerControl.LocalPlayer.killTimer = killtime - 0.25f;
+            if (PlayerControl.LocalPlayer != null && PlayerControl.LocalPlayer.killTimer > modifiedKillTime)
+                PlayerControl.LocalPlayer.killTimer = Mathf.Max(0f, modifiedKillTime - 0.25f);
         }, 0.25f);
     }
 

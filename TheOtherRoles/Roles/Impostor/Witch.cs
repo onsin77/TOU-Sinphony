@@ -124,7 +124,8 @@ public static class Witch
     {
         if (!manipulatedVotes.TryGetValue(playerId, out targetId)) return false;
         var target = PlayerById(targetId);
-        if (target == null || target.IsDead())
+        if (target == null || target.IsDead()
+            || (Balancer.currentAbilityUser != null && target != Balancer.targetplayerleft && target != Balancer.targetplayerright))
         {
             manipulatedVotes.Remove(playerId);
             targetId = byte.MaxValue;
@@ -251,6 +252,7 @@ public static class Witch
 
         var target = PlayerById(targetId);
         if (target == null || target.IsDead()) return;
+        if (Balancer.currentAbilityUser != null && target != Balancer.targetplayerleft && target != Balancer.targetplayerright) return;
 
         hasUsedManipulate = true;
         ClearManipulateUI(meeting);
@@ -364,12 +366,13 @@ public static class Witch
             var template = pva.Buttons.transform.Find("CancelButton").gameObject;
             var targetBox = UObject.Instantiate(template, pva.transform);
             targetBox.name = "WitchManipulateIcon";
+            targetBox.SetActive(true);
             targetBox.transform.localPosition = new Vector3(1f, 0.03f, -1f);
             var renderer = targetBox.GetComponent<SpriteRenderer>();
             renderer.sprite = HandleGuesser.targetSprite;
             renderer.color = color;
             var button = targetBox.GetComponent<PassiveButton>();
-            button.OnClick.RemoveAllListeners();
+            button.OnClick = new UnityEngine.UI.Button.ButtonClickedEvent();
             var capturedPva = pva;
             button.OnClick.AddListener((Action)(() => ManipulateTargetOnClick(capturedPva, __instance)));
         }

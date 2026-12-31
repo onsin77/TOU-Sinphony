@@ -646,7 +646,7 @@ public abstract class CustomOption
             {
                 var id = reader.ReadInt32();
                 var kind = (ValueKind)reader.ReadByte();
-                var opt = Options.FirstOrDefault(o => o.Id == id);
+                var opt = Options.FirstOrDefault(o => !o.IsText && o.Id == id);
                 switch (kind)
                 {
                     case ValueKind.Bool:
@@ -707,6 +707,18 @@ public abstract class CustomOption
     {
         try
         {
+            var raw = GUIUtility.systemCopyBuffer?.Trim();
+            if (!string.IsNullOrEmpty(raw) && raw.StartsWith(GlobalPresetManager.CodePrefix, StringComparison.Ordinal))
+            {
+                var ok = GlobalPresetManager.PasteFromClipboard(out var gpMsg);
+                if (!ok)
+                {
+                    FastDestroyableSingleton<HudManager>.Instance?.Chat?.AddChat(PlayerControl.LocalPlayer, gpMsg);
+                    SoundEffectsManager.Play("fail");
+                }
+                return ok;
+            }
+
             var parts = GUIUtility.systemCopyBuffer.Split('!');
             if (parts.Length < 3) throw new InvalidDataException("字段不足");
             var bytes = Convert.FromBase64String(parts[1]);

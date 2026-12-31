@@ -24,7 +24,7 @@ public static class GlobalPresetScreen
     private static string statusMessage = "";
     private static Color statusColor = new(0.75f, 0.92f, 1f, 1f);
 
-    public static bool IsOpen => currentScreen != null;
+    public static bool IsOpen => currentScreen != null && currentScreen.screen != null;
 
     public static void Toggle()
     {
@@ -73,6 +73,11 @@ public static class GlobalPresetScreen
 
     public static void Update()
     {
+        if (currentScreen != null && currentScreen.screen == null)
+        {
+            currentScreen = null;
+            return;
+        }
         if (!IsOpen) return;
 
         if (!GlobalPresetManager.CanHostEdit() || !LobbyBehaviour.Instance)

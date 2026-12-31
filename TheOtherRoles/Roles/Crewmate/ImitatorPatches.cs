@@ -217,7 +217,7 @@ public static class ImitatorPatches
             return;
         }
 
-        if (attempt < 6 && MeetingHud.Instance != null && (int)MeetingHud.Instance.state != 4)
+        if (attempt < 6 && generation == Imitator.CurrentMeetingGeneration && MeetingHud.Instance != null && (int)MeetingHud.Instance.state != 4)
         {
             Message($"效颦者授权等待会议结果就绪后重试 ({attempt + 1}/6): 状态={(int)MeetingHud.Instance.state}", "Imitator");
             _ = new LateTask(() => HostAuthorizeAndBroadcast(sender, imitatorId, targetId, role, generation, attempt + 1), 0.5f, "ImitatorAuthRetry");
@@ -245,6 +245,8 @@ public static class ImitatorPatches
             Imitator.StartAuthorized(start.ImitatorId, start.Role, start.MeetingGeneration);
         }
     }
+
+    internal static void RefreshSelectionButtons(MeetingHud meeting) => AddSelectionButtons(meeting);
 
     private static void AddSelectionButtons(MeetingHud meeting)
     {
@@ -318,7 +320,7 @@ public static class ImitatorPatches
             Message("效颦者点击未生效: meeting 引用为空", "Imitator");
             return;
         }
-        if ((int)meeting.state == 4) return;
+        if (meeting.state is MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding) return;
 
         if (pendingTargetId == targetId)
         {

@@ -495,7 +495,10 @@ public static class Guesser
         }
         // 赌怪模式专属条目:"赌怪"(伪职业 GuesserGM.GuessEntryRoleId,复用猫状态按钮的旁路机制)。
         // 命中=目标是 GM 名单上的船员侧赌怪;对别人按"赌怪"=猜错,猜测者自杀(与全部猜测规则一致)。
-        if (!isWitchSpelledGuess && HandleGuesser.isGuesserGm && GuesserGM.guesserGamemodeGuesserCanBeGuessed.GetBool())
+        if (!isWitchSpelledGuess
+            && HandleGuesser.isGuesserGm
+            && GuesserGM.guesserGamemodeGuesserCanBeGuessed.GetBool()
+            && GuesserGM.guesserGamemodeCrewNumber.GetInt() > 0)
         {
             var gmTeam = RoleType.Crewmate;
             var gmButtonParent = new GameObject().transform;
@@ -853,7 +856,7 @@ public static class Guesser
                 {
                     pva.UnsetVote();
                     var voteAreaPlayer = PlayerById(pva.TargetPlayerId);
-                    if (voteAreaPlayer?.AmOwner == false) continue;
+                    if (voteAreaPlayer?.AmOwner == false || pva.DidVote) continue;
                     MeetingHud.Instance.ClearVote();
                 }
             }
@@ -874,33 +877,26 @@ public static class Guesser
             }
         }
 
-        // remove shoot button from targets for all guessers and close their guesserUI
+        // remove shoot button from dead targets for all guessers and close their guesserUI
         var localHasShootButtons = (HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId) && HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) > 0)
             || (Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer) && Witch.GetSpelledGuessRemaining(PlayerControl.LocalPlayer.PlayerId) > 0);
         if (localHasShootButtons && PlayerControl.LocalPlayer != guesser && !PlayerControl.LocalPlayer.Data.IsDead && MeetingHud.Instance)
         {
-            MeetingHud.Instance.playerStates.ToList().ForEach(x =>
+            foreach (var x in MeetingHud.Instance.playerStates)
             {
-                if (x.TargetPlayerId == dyingTarget.PlayerId && x.transform.FindChild("ShootButton") != null)
-                    UObject.Destroy(x.transform.FindChild("ShootButton")?.gameObject);
-            });
-
-            if (dyingPartner != null)
-            {
-                MeetingHud.Instance.playerStates.ToList().ForEach(x =>
+                if (x == null) continue;
+                var targetPlayer = PlayerById(x.TargetPlayerId);
+                bool isDeadTarget = x.AmDead
+                    || x.TargetPlayerId == dyingTarget.PlayerId
+                    || (dyingPartner != null && x.TargetPlayerId == dyingPartner.PlayerId)
+                    || (lawyerDiedAdditionally && x.TargetPlayerId == Lawyer.lawyer?.PlayerId)
+                    || (dreamlinkDead && x.TargetPlayerId == Dreamcatcher.Dreamed?.PlayerId)
+                    || (targetPlayer != null && targetPlayer.IsDead());
+                if (isDeadTarget)
                 {
-                    if (x.TargetPlayerId == dyingPartner.PlayerId && x.transform.FindChild("ShootButton") != null)
-                        UObject.Destroy(x.transform.FindChild("ShootButton")?.gameObject);
-                });
-            }
-
-            if (lawyerDiedAdditionally)
-            {
-                MeetingHud.Instance.playerStates.ForEach(x =>
-                {
-                    if (x.TargetPlayerId == Lawyer.lawyer?.PlayerId && x.transform.FindChild("ShootButton") != null)
-                        UObject.Destroy(x.transform.FindChild("ShootButton")?.gameObject);
-                });
+                    var shootBtn = x.transform.FindChild("ShootButton");
+                    if (shootBtn != null) UObject.Destroy(shootBtn.gameObject);
+                }
             }
         }
 

@@ -495,6 +495,7 @@ public static class CustomOptionHostGameResetPatch
     public static void Prefix()
     {
         ResetFromTemporaryIfNeeded();
+        CustomOptionsLoadInitialOnMenuOpenPatch.loadedThisRoom = false;
         GlobalPresetManager.OnLeaveRoom();
     }
 }

@@ -349,6 +349,8 @@ public static class CrowdedPlayer
 
                 i++;
             }
+
+            ImitatorPatches.RefreshSelectionButtons(meetingHud);
         }
     }
 

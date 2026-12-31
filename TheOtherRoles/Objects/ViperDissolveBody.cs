@@ -41,11 +41,6 @@ public sealed class ViperDissolveBody : CustomObjectBase<ViperDissolveBody>
 
         GameObject.SetActive(true);
         IsActive = true;
-
-        if (maxDissolveTime <= 0f)
-        {
-            FinishDissolve();
-        }
     }
 
     public static bool HasFor(DeadBody body)
@@ -58,6 +53,16 @@ public sealed class ViperDissolveBody : CustomObjectBase<ViperDissolveBody>
         if (DeadBody == null || DeadBody.gameObject == null || DeadBody.Reported || InMeeting)
         {
             Destroy();
+            return;
+        }
+
+        // 等待原版 KillAnimation.CoPerformKill 播放完并将 deadBody.enabled 置为 true 后再开始计时/溶解，
+        // 避免动画未结束就销毁 DeadBody 导致 CoPerformKill 抛空引用并永久锁死毒蛇镜头。
+        if (!DeadBody.enabled) return;
+
+        if (maxDissolveTime <= 0f)
+        {
+            FinishDissolve();
             return;
         }
 

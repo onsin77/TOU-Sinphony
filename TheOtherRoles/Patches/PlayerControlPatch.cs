@@ -750,6 +750,12 @@ internal class PlayerControlSetCoolDownPatch
     {
         if (GameOptionsManager.Instance.currentGameOptions.GameMode == GameModes.HideNSeek) return true;
 
+        if (!__instance.AmOwner)
+        {
+            __instance.killTimer = Mathf.Max(0f, time);
+            return false;
+        }
+
         if (PlayerControlFixedUpdatePatch.IsTickingKillTimer)
         {
             __instance.killTimer = Mathf.Max(0f, time);
@@ -760,7 +766,8 @@ internal class PlayerControlSetCoolDownPatch
             currentMaxTimer = Mathf.Max(GetModifiedKillCooldown(ModOption.KillCooldown), __instance.killTimer, 1f);
         }
 
-        FastDestroyableSingleton<HudManager>.Instance.KillButton.SetCoolDown(
+        var killButton = FastDestroyableSingleton<HudManager>.Instance?.KillButton;
+        killButton?.SetCoolDown(
             __instance.killTimer,
             Mathf.Max(currentMaxTimer, __instance.killTimer, 1f));
         return false;

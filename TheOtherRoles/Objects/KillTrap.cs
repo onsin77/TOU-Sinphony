@@ -38,6 +38,7 @@ public class KillTrap : NetworkCustomObject
         Vector3 position = new(pos.x, pos.y, pos.z + 0.001f);
         GameObject.transform.position = position;
         GameObject.SetActive(true);
+        Renderer.enabled = PlayerControl.LocalPlayer != null && (PlayerControl.LocalPlayer.IsImpostor() || CanSeeGhostInfo);
         isDisabled = false;
         IsActive = false;
         isTriggered = false;
@@ -243,7 +244,7 @@ public class KillTrap : NetworkCustomObject
         {
             foreach (var trap in AllObjects.OfType<KillTrap>().ToArray())
             {
-                if (trap.target.IsAlive() && PlayerControl.LocalPlayer == trap.target)
+                if (trap.target.IsAlive() && PlayerControl.LocalPlayer == trap.target && trap.Owner != null)
                 {
                     SoundEffectsManager.Stop(trap.countdownSource);
                     RpcCustomMurderPlayer(trap.Owner, trap.target, false);

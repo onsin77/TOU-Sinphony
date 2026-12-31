@@ -480,16 +480,15 @@ public static class GlobalPresetManager
                 }
             }
 
-            if (CustomOptionHolder.isDraftMode != null && CustomOptionHolder.neutralRolesCountMax != null)
-                CustomOptionHolder.neutralRolesCountMax.IsHeader = CustomOptionHolder.isDraftMode.GetBool();
+            ReconcileLinkedOptions();
 
-            ApplyVanillaPatch(snapshot, broadcast, ref appliedCount, ref skippedCount);
+            var vanillaSynced = ApplyVanillaPatch(snapshot, broadcast, ref appliedCount, ref skippedCount);
 
             CustomOption.RefreshAllDisplay();
             GameOptionsMenuUpdatePatch.update = true;
             CustomOptionsLoadInitialOnMenuOpenPatch.loadedThisRoom = true;
 
-            if (broadcast && CanHostEdit())
+            if (broadcast && !vanillaSynced && CanHostEdit())
             {
                 CustomOption.ShareOptionSelections();
             }
@@ -498,6 +497,64 @@ public static class GlobalPresetManager
         {
             isApplying = false;
         }
+    }
+
+    /// <summary>
+    /// 批量应用选项（notify=false）后统一校正互斥与上下界联动，防止旧版本代码或局部补丁造成冲突状态。
+    /// </summary>
+    private static void ReconcileLinkedOptions()
+    {
+        if (CustomOptionHolder.isDraftMode != null && CustomOptionHolder.neutralRolesCountMax != null)
+            CustomOptionHolder.neutralRolesCountMax.IsHeader = CustomOptionHolder.isDraftMode.GetBool();
+
+        SyncMinMaxNoBroadcast(CustomOptionHolder.neutralRolesCountMin, CustomOptionHolder.neutralRolesCountMax);
+        SyncMinMaxNoBroadcast(CustomOptionHolder.killerNeutralRolesCountMin, CustomOptionHolder.killerNeutralRolesCountMax);
+        SyncMinMaxNoBroadcast(CustomOptionHolder.modifiersCountMin, CustomOptionHolder.modifiersCountMax);
+
+        if (CustomOptionHolder.modifierPoucher?.GetSelection() > 0 && CustomOptionHolder.poucherSpawnRate is ChoiceOptionItem poucherChoice && poucherChoice.GetSelection() > 0)
+            poucherChoice.SetIndex(0, broadcast: false, notify: false);
+
+        if (CustomOptionHolder.modifierProfessional?.GetSelection() > 0)
+        {
+            if (CustomOptionHolder.professionalSpawnRate is ChoiceOptionItem profChoice && profChoice.GetSelection() > 0)
+                profChoice.SetIndex(0, broadcast: false, notify: false);
+            SyncChoiceNoBroadcast(CustomOptionHolder.modifierProfessionalWhoCanSeeBodies, CustomOptionHolder.professionalWhoCanSeeBodies);
+            SyncBoolNoBroadcast(CustomOptionHolder.modifierProfessionalBaitKiller, CustomOptionHolder.professionalBaitKiller);
+        }
+        else if (CustomOptionHolder.professionalSpawnRate?.GetSelection() > 0)
+        {
+            SyncChoiceNoBroadcast(CustomOptionHolder.professionalWhoCanSeeBodies, CustomOptionHolder.modifierProfessionalWhoCanSeeBodies);
+            SyncBoolNoBroadcast(CustomOptionHolder.professionalBaitKiller, CustomOptionHolder.modifierProfessionalBaitKiller);
+        }
+    }
+
+    private static void SyncMinMaxNoBroadcast(CustomOption minOpt, CustomOption maxOpt)
+    {
+        if (minOpt == null || maxOpt == null) return;
+        if (minOpt.GetSelection() <= maxOpt.GetSelection()) return;
+        switch (maxOpt)
+        {
+            case FloatOptionItem f:
+                f.SetIndex(minOpt.GetSelection(), broadcast: false, notify: false);
+                break;
+            case ChoiceOptionItem c:
+                c.SetIndex(minOpt.GetSelection(), broadcast: false, notify: false);
+                break;
+        }
+    }
+
+    private static void SyncChoiceNoBroadcast(CustomOption source, CustomOption target)
+    {
+        if (source == null || target is not ChoiceOptionItem targetChoice) return;
+        if (targetChoice.GetSelection() != source.GetSelection())
+            targetChoice.SetIndex(source.GetSelection(), broadcast: false, notify: false);
+    }
+
+    private static void SyncBoolNoBroadcast(CustomOption source, CustomOption target)
+    {
+        if (source == null || target is not BooleanOptionItem targetBool) return;
+        if (targetBool.Value != source.GetBool())
+            targetBool.SetValue(source.GetBool(), broadcast: false, notify: false);
     }
 
     private static void ResetOptionToDefaultNoBroadcast(CustomOption opt)
@@ -556,24 +613,24 @@ public static class GlobalPresetManager
         }
     }
 
-    private static void ApplyVanillaPatch(GlobalPresetSnapshot snapshot, bool broadcast, ref int appliedCount, ref int skippedCount)
+    private static bool ApplyVanillaPatch(GlobalPresetSnapshot snapshot, bool broadcast, ref int appliedCount, ref int skippedCount)
     {
         var hasVanilla =
             (snapshot.VanillaBytes != null && snapshot.VanillaBytes.Count > 0)
             || (snapshot.VanillaBools != null && snapshot.VanillaBools.Count > 0)
             || (snapshot.VanillaInts != null && snapshot.VanillaInts.Count > 0)
             || (snapshot.VanillaFloats != null && snapshot.VanillaFloats.Count > 0);
-        if (!hasVanilla) return;
+        if (!hasVanilla) return false;
 
         var factory = GameOptionsManager.Instance?.gameOptionsFactory;
         var current = GetLiveVanillaOptions();
-        if (factory == null || current == null) return;
+        if (factory == null || current == null) return false;
 
         try
         {
             var rawBytes = factory.ToBytes(current);
             var cloned = factory.FromBytes(rawBytes);
-            if (cloned == null) return;
+            if (cloned == null) return false;
 
             bool anyVanillaChanged = false;
 
@@ -586,10 +643,14 @@ public static class GlobalPresetManager
                         skippedCount++;
                         continue;
                     }
-                    if (optName == ByteOptionNames.MapId && val == 6 && !SubmergedCompatibility.Loaded)
+                    if (optName == ByteOptionNames.MapId)
                     {
-                        skippedCount++;
-                        continue;
+                        var validMap = val is 0 or 1 or 2 or 4 or 5 || (val == 6 && SubmergedCompatibility.Loaded);
+                        if (!validMap)
+                        {
+                            skippedCount++;
+                            continue;
+                        }
                     }
                     cloned.SetByte(optName, val);
                     appliedCount++;
@@ -675,14 +736,18 @@ public static class GlobalPresetManager
                 GameOptionsManager.Instance.GameHostOptions = cloned;
                 GameOptionsManager.Instance.CurrentGameOptions = cloned;
                 GameManager.Instance?.LogicOptions?.SetGameOptions(cloned);
-                if (broadcast && CanHostEdit())
-                    GameManager.Instance?.LogicOptions?.SyncOptions();
+                if (broadcast && CanHostEdit() && GameManager.Instance?.LogicOptions != null)
+                {
+                    GameManager.Instance.LogicOptions.SyncOptions();
+                    return true;
+                }
             }
         }
         catch (Exception e)
         {
             Warn($"应用原版房间设置失败: {e.Message}");
         }
+        return false;
     }
 
     // ---------------- Mode Switching & Slot Operations ----------------
@@ -809,7 +874,10 @@ public static class GlobalPresetManager
             return GetString("GlobalPreset.StatusNeedEditSlot");
 
         if (!HasSlot(SlotDefault))
+        {
+            EnsureBaseOptionsLoadedBeforeFirstCapture();
             data.Slots[SlotKey(SlotDefault)] = CaptureLiveSnapshot();
+        }
 
         var copy = data.Slots[SlotKey(SlotDefault)].Clone();
         data.Slots[SlotKey(EditingPlayerCount)] = copy;
@@ -969,6 +1037,7 @@ public static class GlobalPresetManager
     {
         if (!CanHostEdit()) return GetString("GlobalPreset.HostOnly");
         EnsureLoaded();
+        EnsureBaseOptionsLoadedBeforeFirstCapture();
 
         if (!CustomOption.InTemporaryPreset)
         {
@@ -1003,6 +1072,7 @@ public static class GlobalPresetManager
     {
         if (!CanHostEdit()) return GetString("GlobalPreset.HostOnly");
         EnsureLoaded();
+        EnsureBaseOptionsLoadedBeforeFirstCapture();
 
         var snap = CaptureLiveSnapshot();
         var payload = new GlobalPresetClipboardPayload
@@ -1078,6 +1148,7 @@ public static class GlobalPresetManager
         }
 
         CustomOption.ResetFromTemporaryIfNeeded();
+        EnsureBaseOptionsLoadedBeforeFirstCapture();
 
         if (string.Equals(payload.Kind, "bundle", StringComparison.OrdinalIgnoreCase))
         {
@@ -1108,7 +1179,14 @@ public static class GlobalPresetManager
 
             var targetSlot = GetEditableTargetSlot();
             if (!HasSlot(targetSlot))
+            {
                 targetSlot = importedMap.ContainsKey(SlotDefault) ? SlotDefault : importedMap.Keys.Min();
+                if (targetSlot != SlotDefault && Mode == GlobalPresetMode.Default)
+                {
+                    Mode = GlobalPresetMode.EditSpecificCount;
+                    EditingPlayerCount = targetSlot;
+                }
+            }
             ActiveEffectiveSlot = targetSlot;
 
             int applied = 0, skipped = 0;

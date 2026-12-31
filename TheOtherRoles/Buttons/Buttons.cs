@@ -303,6 +303,7 @@ internal static class HudManagerStartPatch
         )
         { Timer = 0f };
 
+        var lastGlobalPresetLabel = GlobalPresetManager.GetLobbyButtonShortLabel();
         globalPresetButton = new CustomButton(
             () =>
             {
@@ -313,7 +314,12 @@ internal static class HudManagerStartPatch
             {
                 if (PlayerCustomizationMenu.Instance)
                     Modules.UI.GlobalPresetScreen.Close();
-                globalPresetButton?.SetButtonText(GlobalPresetManager.GetLobbyButtonShortLabel());
+                var label = GlobalPresetManager.GetLobbyButtonShortLabel();
+                if (label != lastGlobalPresetLabel)
+                {
+                    lastGlobalPresetLabel = label;
+                    globalPresetButton?.SetButtonText(label);
+                }
                 return true;
             },
             () => { },
@@ -321,7 +327,7 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             null,
-            buttonText: GlobalPresetManager.GetLobbyButtonShortLabel()
+            buttonText: lastGlobalPresetLabel
         )
         {
             Timer = 0f,

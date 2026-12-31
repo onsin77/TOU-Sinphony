@@ -29,6 +29,7 @@ internal static class HudManagerStartPatch
     public static CustomButton disperserDisperseButton;
     public static CustomButton buttonBarryButton;
     public static CustomButton glitchMimicButton;
+    public static CustomButton glitchHackButton;
     public static CustomButton butcherDissectionButton;
     public static CustomButton camouflagerButton;
     public static CustomButton portalmakerPlacePortalButton;
@@ -141,7 +142,6 @@ internal static class HudManagerStartPatch
 
         yoyoButton.MaxTimer = Yoyo.markCooldown;
         yoyoAdminTableButton.MaxTimer = Yoyo.adminCooldown;
-        yoyoAdminTableButton.EffectDuration = 10f;
         engineerRepairButton.MaxTimer = 0f;
         ghostEngineerButton.Timer = ghostEngineerButton.MaxTimer = 0f;
         specterRememberButton.MaxTimer = 15f;
@@ -155,6 +155,7 @@ internal static class HudManagerStartPatch
         disperserDisperseButton.MaxTimer = 0f;
         buttonBarryButton.MaxTimer = 0f;
         glitchMimicButton.MaxTimer = Glitch.cooldown;
+        glitchHackButton.MaxTimer = Glitch.HackCooldown;
         butcherDissectionButton.MaxTimer = Butcher.dissectionCooldown;
         bomberBombButton.MaxTimer = Bomber.cooldown;
         camouflagerButton.MaxTimer = Camouflager.cooldown;
@@ -197,10 +198,8 @@ internal static class HudManagerStartPatch
         ninjaButton.MaxTimer = Ninja.cooldown;
         phantomSwoopButton.MaxTimer = Phantom.swoopCooldown;
         phantomSwoopButton.MaxTimer = Phantom.swoopCooldown;
-        phantomSwoopButton.EffectDuration = Phantom.duration;
         jackalSwoopButton.MaxTimer = Jackal.swoopCooldown;
         jackalSwoopButton.MaxTimer = Jackal.swoopCooldown;
-        jackalSwoopButton.EffectDuration = Jackal.duration;
         minerMineButton.MaxTimer = Miner.cooldown;
         blackmailerButton.MaxTimer = Blackmailer.cooldown;
         pelicanKillButton.MaxTimer = Pelican.cooldown;
@@ -245,33 +244,7 @@ internal static class HudManagerStartPatch
         soulSightButton.MaxTimer = SoulSight.Cooldown;
         vampireRecruitButton.MaxTimer = Vampire.recruitCooldown;
 
-        butcherDissectionButton.EffectDuration = Butcher.dissectionDuration;
-        veteranAlertButton.EffectDuration = Veteran.alertDuration;
-        survivorVestButton.EffectDuration = Survivor.vestDuration;
-        hackerButton.EffectDuration = Hacker.duration;
-        hackerVitalsButton.EffectDuration = Hacker.duration;
-        hackerAdminTableButton.EffectDuration = Hacker.duration;
-        vampireKillButton.EffectDuration = Vampire.delay;
         werewolfRampageButton.MaxTimer = Werewolf.rampageCooldown;
-        werewolfRampageButton.EffectDuration = Werewolf.rampageDuration;
-        grenadierFlashButton.EffectDuration = Grenadier.duration;
-        camouflagerButton.EffectDuration = Camouflager.duration;
-        glitchMimicButton.EffectDuration = Glitch.duration;
-        bomberBombButton.EffectDuration = Bomber.bombDelay + Bomber.bombTimer;
-        lightsOutButton.EffectDuration = Trickster.lightsOutDuration;
-        arsonistButton.EffectDuration = Arsonist.duration;
-        alchemystButton.EffectDuration = Alchemyst.duration;
-        trackerTrackCorpsesButton.EffectDuration = Tracker.corpsesTrackingDuration;
-        witchSpellButton.EffectDuration = Witch.spellCastingDuration;
-        securityGuardCamButton.EffectDuration = SecurityGuard.duration;
-        defuseButton.EffectDuration = Terrorist.defuseDuration;
-        terroristButton.EffectDuration = Terrorist.destructionTime + Terrorist.bombActiveAfter;
-        redemptorRevelationButton.EffectDuration = Redemptor.revelationDuration;
-        redemptorPrayerButton.EffectDuration = Redemptor.prayerDuration;
-        clogPlaceGhost.EffectDuration = Clog.GhostDuration;
-        berserkerKillButton.EffectDuration = 0.5f;
-        soulSightButton.EffectDuration = SoulSight.RespawnTimer;
-        pavlovsdogsRingButton.EffectDuration = Pavlovsdogs.ringDuration;
 
         zoomOutButton.MaxTimer = zoomOutButton.Timer = 0f;
     }
@@ -294,18 +267,12 @@ internal static class HudManagerStartPatch
     public static void createRoleSummaryButton(HudManager __instance)
     {
         roleSummaryButton = new CustomButton(
-            () =>
-            {
-                LobbyRoleInfo.RoleSummaryOnClick();
-            },
+            Modules.UI.Help.HelpScreen.Toggle,
             () => { return PlayerControl.LocalPlayer != null && LobbyBehaviour.Instance; },
             () =>
             {
                 if (PlayerCustomizationMenu.Instance || GameSettingMenu.Instance)
-                {
-                    if (LobbyRoleInfo.RolesSummaryUI != null)
-                        UObject.Destroy(LobbyRoleInfo.RolesSummaryUI);
-                }
+                    Modules.UI.Help.HelpScreen.Close();
                 return true;
             },
             () => { },
@@ -406,7 +373,7 @@ internal static class HudManagerStartPatch
                         writer.EndRPC();
                         RPCProcedure.FixSubmergedOxygen();
                     }
-                SoundEffectsManager.play("engineerRepair");
+                SoundEffectsManager.Play("engineerRepair");
                 Engineer.remainingFixes--;
                 Engineer.UsedFix = true;
                 engineerRepairButton.Timer = 0f;
@@ -473,7 +440,7 @@ internal static class HudManagerStartPatch
                     }
                 GhostEngineer.Fixes = true;
                 ghostEngineerButton.Timer = 0f;
-                SoundEffectsManager.play("engineerRepair");
+                SoundEffectsManager.Play("engineerRepair");
             },
             () =>
             {
@@ -555,15 +522,17 @@ internal static class HudManagerStartPatch
                 if (Sheriff.currentTarget == null) return;
                 if (CheckUseAbility(PlayerControl.LocalPlayer, Sheriff.currentTarget)) return;
 
+                var targetId = Sheriff.currentTarget.PlayerId;
                 var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.DeputyUsedHandcuffs);
-                writer.Write(Sheriff.currentTarget.PlayerId);
+                writer.Write(PlayerControl.LocalPlayer.PlayerId);
+                writer.Write(targetId);
                 writer.EndRPC();
-                RPCProcedure.deputyUsedHandcuffs(Sheriff.currentTarget.PlayerId);
+                RPCProcedure.deputyUsedHandcuffs(PlayerControl.LocalPlayer.PlayerId, targetId);
 
                 Sheriff.currentTarget = null;
                 deputyHandcuffButton.Timer = deputyHandcuffButton.MaxTimer;
 
-                SoundEffectsManager.play("deputyHandcuff");
+                SoundEffectsManager.Play("deputyHandcuff");
             },
             () =>
             {
@@ -576,7 +545,7 @@ internal static class HudManagerStartPatch
             },
             () =>
             {
-                Sheriff.currentTarget = SetTarget(distances: Sheriff.handcuffRangeExtension);
+                Sheriff.currentTarget = SetTarget(distances: Sheriff.handcuffRangeExtension - 1f);
                 SetPlayerOutline(Sheriff.currentTarget, Sheriff.color);
 
                 deputyHandcuffButton.showTargetNameOnButton(Sheriff.currentTarget);
@@ -601,6 +570,7 @@ internal static class HudManagerStartPatch
                 writer.Write((int)generation);
                 writer.EndRPC();
                 RPCProcedure.veteranAlert(local, generation);
+                veteranAlertButton.TriggerEffect(Veteran.alertDuration);
             },
             () =>
             {
@@ -618,8 +588,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Veteran.alertDuration,
             () => { veteranAlertButton.Timer = veteranAlertButton.MaxTimer; },
             buttonText: GetString("AlertText")
         );
@@ -633,16 +601,16 @@ internal static class HudManagerStartPatch
                 medicShieldButton.Timer = 0f;
 
                 var borrowed = Imitator.IsImitating(PlayerControl.LocalPlayer, RoleId.Medic);
-                var writer = StartRPC(Medic.setShieldAfterMeeting && !borrowed ? CustomRPC.SetFutureShielded : CustomRPC.MedicSetShielded);
-                writer.Write(Medic.currentTarget.PlayerId);
+                var targetId = Medic.currentTarget.PlayerId;
+                var mode = Medic.setShieldAfterMeeting && !borrowed ? (byte)1 : (byte)0;
+                var writer = StartRPC(CustomRPC.MedicSetShielded);
+                writer.Write(targetId);
+                writer.Write(mode);
                 writer.EndRPC();
-                if (Medic.setShieldAfterMeeting && !borrowed)
-                    RPCProcedure.setFutureShielded(Medic.currentTarget.PlayerId);
-                else
-                    RPCProcedure.medicSetShielded(Medic.currentTarget.PlayerId);
+                RPCProcedure.medicSetShielded(targetId, mode);
                 Medic.meetingAfterShielding = false;
 
-                SoundEffectsManager.play("medicShield");
+                SoundEffectsManager.Play("medicShield");
             },
             () =>
             {
@@ -675,9 +643,17 @@ internal static class HudManagerStartPatch
             () =>
             {
                 if (CheckUseAbility(PlayerControl.LocalPlayer, Doomsayer.currentTarget)) return;
+                var msg = Doomsayer.GetInfo(Doomsayer.currentTarget);
+                FastDestroyableSingleton<HudManager>.Instance.Chat.AddChat(PlayerControl.LocalPlayer, msg);
+
+                var writer = StartRPC(CustomRPC.ShareGhostInfo);
+                writer.Write(Doomsayer.doomsayer.PlayerId);
+                writer.Write((byte)RPCProcedure.GhostInfoTypes.GhostChat);
+                writer.Write(msg);
+                writer.EndRPC();
 
                 doomsayerButton.Timer = doomsayerButton.MaxTimer;
-                SoundEffectsManager.play("knockKnock");
+                SoundEffectsManager.Play("knockKnock");
             },
             () =>
             {
@@ -695,21 +671,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            0f,
-            () =>
-            {
-                doomsayerButton.Timer = doomsayerButton.MaxTimer;
-                var msg = Doomsayer.GetInfo(Doomsayer.currentTarget);
-                FastDestroyableSingleton<HudManager>.Instance.Chat.AddChat(PlayerControl.LocalPlayer, $"{msg}");
-
-                // Ghost Info
-                var writer = StartRPC(CustomRPC.ShareGhostInfo);
-                writer.Write(Doomsayer.doomsayer.PlayerId);
-                writer.Write((byte)RPCProcedure.GhostInfoTypes.GhostChat);
-                writer.Write(msg);
-                writer.EndRPC();
-            },
             buttonText: GetString("doomsayerText")
         );
 
@@ -809,7 +770,7 @@ internal static class HudManagerStartPatch
                 writer.Write(Shifter.currentTarget.PlayerId);
                 writer.EndRPC();
                 RPCProcedure.setFutureShifted(Shifter.currentTarget.PlayerId);
-                SoundEffectsManager.play("shifterShift");
+                SoundEffectsManager.Play("shifterShift");
             },
             () =>
             {
@@ -842,7 +803,7 @@ internal static class HudManagerStartPatch
                 var writer = StartRPC(CustomRPC.Disperse);
                 writer.EndRPC();
                 RPCProcedure.disperse();
-                SoundEffectsManager.play("shifterShift");
+                SoundEffectsManager.Play("shifterShift");
             },
             () =>
             {
@@ -958,8 +919,8 @@ internal static class HudManagerStartPatch
                     writer.EndRPC();
                     RPCProcedure.GlitchMimic(Glitch.sampledTarget.PlayerId, true);
                     Glitch.sampledTarget = null;
-                    glitchMimicButton.EffectDuration = Glitch.duration;
-                    SoundEffectsManager.play("morphlingSample");
+                    SoundEffectsManager.Play("morphlingSample");
+                    glitchMimicButton.TriggerEffect(Glitch.duration);
                 }
                 else
                 {
@@ -992,7 +953,7 @@ internal static class HudManagerStartPatch
                         glitchMimicButton.Sprite = Glitch.morphSprite;
 
                         CustomButton.setButtonTargetDisplay(Glitch.sampledTarget, glitchMimicButton);
-                        SoundEffectsManager.play("morphlingMorph");
+                        SoundEffectsManager.Play("morphlingMorph");
                     }, (y) =>
                     {
                         return mimicTargets.ToArray().Contains(y.PlayerId);
@@ -1001,7 +962,6 @@ internal static class HudManagerStartPatch
                     Coroutines.Start(pk.Open(0f, true));
 
                     glitchMimicButton.IsEffectActive = false;
-                    glitchMimicButton.EffectDuration = 0f;
                     glitchMimicButton.Timer = 0f;
                     _ = new LateTask(() => { glitchMimicButton.Timer = 0f; }, 0.5f, "Glitch");
                 }
@@ -1028,19 +988,55 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Glitch.duration,
             () =>
             {
                 if (Glitch.sampledTarget == null)
                 {
                     glitchMimicButton.Timer = glitchMimicButton.MaxTimer;
                     glitchMimicButton.Sprite = Glitch.sampleSprite;
-                    SoundEffectsManager.play("morphlingMorph");
+                    SoundEffectsManager.Play("morphlingMorph");
                     CustomButton.setButtonTargetDisplay(null);
                 }
             },
             buttonText: GetString("SampleText")
+        );
+
+        // Glitch hack
+        glitchHackButton = new CustomButton(
+            () =>
+            {
+                if (Glitch.currentTarget == null) return;
+
+                var writer = StartRPC(CustomRPC.GlitchHack);
+                writer.Write(Glitch.currentTarget.PlayerId);
+                writer.EndRPC();
+                RPCProcedure.GlitchHack(Glitch.currentTarget.PlayerId);
+                glitchHackButton.TriggerEffect(Glitch.HackDuration);
+            },
+            () => Glitch.Player != null && Glitch.Player == PlayerControl.LocalPlayer && !Glitch.Player.Data.IsDead,
+            () =>
+            {
+                if (!PlayerControl.LocalPlayer.CanMove || isActiveCamoComms || MushroomSabotageActive) return false;
+
+                Glitch.currentTarget = SetTarget();
+                return Glitch.currentTarget != null;
+            },
+            () =>
+            {
+                glitchHackButton.Timer = glitchHackButton.MaxTimer;
+                glitchHackButton.IsEffectActive = false;
+                glitchHackButton.actionButton.cooldownTimerText.color = Palette.EnabledColor;
+                Glitch.currentTarget = null;
+            },
+            Glitch.hackSprite,
+            __instance,
+            __instance.AbilityButton,
+            secondaryAbilityInput.keyCode,
+            () =>
+            {
+                glitchHackButton.Timer = glitchHackButton.MaxTimer;
+            },
+            buttonText: GetString("HackerText")
         );
 
         // Camouflager camouflage
@@ -1051,7 +1047,8 @@ internal static class HudManagerStartPatch
                 writer.Write(1);
                 writer.EndRPC();
                 RPCProcedure.camouflagerCamouflage(1);
-                SoundEffectsManager.play("morphlingMorph");
+                SoundEffectsManager.Play("morphlingMorph");
+                camouflagerButton.TriggerEffect(Camouflager.duration);
             },
             () =>
             {
@@ -1070,12 +1067,10 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Camouflager.duration,
             () =>
             {
                 camouflagerButton.Timer = camouflagerButton.MaxTimer;
-                SoundEffectsManager.play("morphlingMorph");
+                SoundEffectsManager.Play("morphlingMorph");
             },
             buttonText: GetString("CamoText")
         );
@@ -1085,7 +1080,8 @@ internal static class HudManagerStartPatch
             () =>
             {
                 Hacker.hackerTimer = Hacker.duration;
-                SoundEffectsManager.play("hackerHack");
+                SoundEffectsManager.Play("hackerHack");
+                hackerButton.TriggerEffect(Hacker.duration);
             },
             () =>
             {
@@ -1102,8 +1098,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             modKillInput.keyCode,
-            true,
-            0f,
             () => { hackerButton.Timer = hackerButton.MaxTimer; },
             buttonText: GetString("hackerButtonText")
         );
@@ -1121,6 +1115,7 @@ internal static class HudManagerStartPatch
                 if (Hacker.cantMove) PlayerControl.LocalPlayer.moveable = false;
                 PlayerControl.LocalPlayer.NetTransform.Halt(); // Stop current movement 
                 Hacker.chargesAdminTable--;
+                hackerAdminTableButton.TriggerEffect(Hacker.duration);
             },
             () =>
             {
@@ -1141,8 +1136,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             secondaryAbilityInput.keyCode,
-            true,
-            0f,
             () => true,
             () =>
             {
@@ -1200,6 +1193,7 @@ internal static class HudManagerStartPatch
                 PlayerControl.LocalPlayer.NetTransform.Halt(); // Stop current movement 
 
                 Hacker.chargesVitals--;
+                hackerVitalsButton.TriggerEffect(Hacker.duration);
             },
             () =>
             {
@@ -1224,8 +1218,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            0f,
             () => true,
             () =>
             {
@@ -1283,7 +1275,7 @@ internal static class HudManagerStartPatch
                 writer.Write(Tracker.currentTarget.PlayerId);
                 writer.EndRPC();
                 RPCProcedure.trackerUsedTracker(Tracker.currentTarget.PlayerId);
-                SoundEffectsManager.play("trackerTrackPlayer");
+                SoundEffectsManager.Play("trackerTrackPlayer");
             },
             () =>
             {
@@ -1316,7 +1308,8 @@ internal static class HudManagerStartPatch
             () =>
             {
                 Tracker.corpsesTrackingTimer = Tracker.corpsesTrackingDuration;
-                SoundEffectsManager.play("trackerTrackCorpses");
+                SoundEffectsManager.Play("trackerTrackCorpses");
+                trackerTrackCorpsesButton.TriggerEffect(Tracker.corpsesTrackingDuration);
             },
             () =>
             {
@@ -1337,8 +1330,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             secondaryAbilityInput.keyCode,
-            true,
-            Tracker.corpsesTrackingDuration,
             () => { trackerTrackCorpsesButton.Timer = trackerTrackCorpsesButton.MaxTimer; },
             buttonText: GetString("TrackerCorpsesText")
         );
@@ -1389,40 +1380,31 @@ internal static class HudManagerStartPatch
                 if (Vampire.targetNearGarlic)
                 {
                     RpcCustomMurderPlayer(Vampire.vampire, target);
-                    vampireKillButton.HasEffect = false; // Block effect on this click
                     vampireKillButton.Timer = vampireKillButton.MaxTimer;
                     return;
                 }
-                else
+
+                Vampire.bitten = target;
+                var writer = StartRPC(PlayerControl.LocalPlayer.NetId, CustomRPC.VampireSetBitten);
+                writer.Write(Vampire.bitten.PlayerId);
+                writer.EndRPC();
+                RPCProcedure.vampireSetBitten(Vampire.bitten.PlayerId);
+
+                _ = new LateTask(() =>
                 {
-                    Vampire.bitten = target;
-                    // Notify players about bitten
-                    var writer = StartRPC(PlayerControl.LocalPlayer.NetId, CustomRPC.VampireSetBitten);
-                    writer.Write(Vampire.bitten.PlayerId);
-                    writer.EndRPC();
-                    RPCProcedure.vampireSetBitten(Vampire.bitten.PlayerId);
-
-                    _ = new LateTask(() =>
+                    if (Vampire.vampire.IsAlive() && Vampire.bitten.IsAlive())
                     {
-                        if (Vampire.vampire.IsAlive() && Vampire.bitten.IsAlive())
-                        {
-                            RpcCustomMurderPlayer(Vampire.vampire, Vampire.bitten, false);
+                        RpcCustomMurderPlayer(Vampire.vampire, Vampire.bitten, false);
 
-                            var writer = StartRPC(PlayerControl.LocalPlayer.NetId, CustomRPC.VampireSetBitten);
-                            writer.Write(byte.MaxValue);
-                            writer.EndRPC();
-                            RPCProcedure.vampireSetBitten(byte.MaxValue);
-                        }
-                    }, Vampire.delay);
+                        var writer = StartRPC(PlayerControl.LocalPlayer.NetId, CustomRPC.VampireSetBitten);
+                        writer.Write(byte.MaxValue);
+                        writer.EndRPC();
+                        RPCProcedure.vampireSetBitten(byte.MaxValue);
+                    }
+                }, Vampire.delay);
 
-                    SoundEffectsManager.play("vampireBite");
-
-                    vampireKillButton.EffectDuration = Vampire.delay;
-                    vampireKillButton.HasEffect = true; // Trigger effect on this click
-                }
-
-                vampireKillButton.Timer = vampireKillButton.MaxTimer;
-                vampireKillButton.HasEffect = false;
+                SoundEffectsManager.Play("vampireBite");
+                vampireKillButton.TriggerEffect(Vampire.delay);
             },
             () =>
             {
@@ -1471,8 +1453,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.KillButton,
             modKillInput.keyCode,
-            false,
-            0f,
             () => { vampireKillButton.Timer = vampireKillButton.MaxTimer - Vampire.delay; },
             buttonText: "VampireText".Translate()
         );
@@ -1481,23 +1461,22 @@ internal static class HudManagerStartPatch
         vampireRecruitButton = new CustomButton(
             () =>
             {
-                if (!Vampire.canRecruit) return;
-                var target = SetTarget(distances: Vampire.recruitRange);
-                if (target == null) return;
-                if (target.IsImpostor() || target == Vampire.Thrall) return;
-                if (Vampire.Thrall != null) return;
+                if (Vampire.Thrall != null || Vampire.currentThrallTarget == null) return;
 
                 var writer = StartRPC(CustomRPC.VampireRecruit);
-                writer.Write(target.PlayerId);
+                writer.Write(Vampire.currentThrallTarget.PlayerId);
                 writer.EndRPC();
-                RPCProcedure.VampireRecruit(target.PlayerId);
+                RPCProcedure.VampireRecruit(Vampire.currentThrallTarget.PlayerId);
                 vampireRecruitButton.Timer = vampireRecruitButton.MaxTimer;
             },
             () => Vampire.canRecruit && Vampire.vampire != null && Vampire.vampire == PlayerControl.LocalPlayer && !Vampire.hasRecruited,
             () =>
             {
-                var target = SetTarget(distances: Vampire.recruitRange);
-                return Vampire.canRecruit && PlayerControl.LocalPlayer.CanMove && target != null && !target.IsImpostor() && target != Vampire.Thrall;
+                var untargetablePlayers = new List<PlayerControl>();
+                if (Mini.mini != null && !Mini.isGrownUp) untargetablePlayers.Add(Mini.mini);
+
+                Vampire.currentThrallTarget = SetTarget(untargetablePlayers, true, distances: Vampire.recruitRange - 1);
+                return Vampire.canRecruit && PlayerControl.LocalPlayer.CanMove && Vampire.currentThrallTarget != null && !Vampire.currentThrallTarget.IsImpostor();
             },
             () => { vampireRecruitButton.Timer = vampireRecruitButton.MaxTimer; },
             Vampire.recruitButtonSprite,
@@ -1517,7 +1496,7 @@ internal static class HudManagerStartPatch
                 writer.Write(pos);
                 writer.EndRPC();
                 RPCProcedure.placeGarlic(pos);
-                SoundEffectsManager.play("garlic");
+                SoundEffectsManager.Play("garlic");
             },
             () =>
             {
@@ -1584,7 +1563,7 @@ internal static class HudManagerStartPatch
                 writer.Write(pos);
                 writer.EndRPC();
                 RPCProcedure.placePortal(PlayerControl.LocalPlayer, pos);
-                SoundEffectsManager.play("tricksterPlaceBox");
+                SoundEffectsManager.Play("tricksterPlaceBox");
             },
             () =>
             {
@@ -1629,7 +1608,7 @@ internal static class HudManagerStartPatch
                 RPCProcedure.usePortal(PlayerControl.LocalPlayer.PlayerId, portalMakerSoloTeleport ? (byte)1 : (byte)0);
                 usePortalButton.Timer = usePortalButton.MaxTimer;
                 portalmakerMoveToPortalButton.Timer = usePortalButton.MaxTimer;
-                SoundEffectsManager.play("portalUse");
+                SoundEffectsManager.Play("portalUse");
                 FastDestroyableSingleton<HudManager>.Instance.StartCoroutine(Effects.Lerp(Portal.teleportDuration,
                     new Action<float>(p =>
                     {
@@ -1690,7 +1669,7 @@ internal static class HudManagerStartPatch
                 RPCProcedure.usePortal(PlayerControl.LocalPlayer.PlayerId, 2);
                 usePortalButton.Timer = usePortalButton.MaxTimer;
                 portalmakerMoveToPortalButton.Timer = usePortalButton.MaxTimer;
-                SoundEffectsManager.play("portalUse");
+                SoundEffectsManager.Play("portalUse");
                 FastDestroyableSingleton<HudManager>.Instance.StartCoroutine(Effects.Lerp(Portal.teleportDuration,
                     new Action<float>(p =>
                     {
@@ -1778,10 +1757,11 @@ internal static class HudManagerStartPatch
 
 
                 var writer = StartRPC(CustomRPC.JackalCreatesSidekick);
+                writer.Write(PlayerControl.LocalPlayer.PlayerId);
                 writer.Write(target.PlayerId);
                 writer.EndRPC();
-                RPCProcedure.jackalCreatesSidekick(target.PlayerId);
-                SoundEffectsManager.play("jackalSidekick");
+                RPCProcedure.jackalCreatesSidekick(PlayerControl.LocalPlayer.PlayerId, target.PlayerId);
+                SoundEffectsManager.Play("jackalSidekick");
                 jackalCreateSidekickButton.Timer = jackalCreateSidekickButton.MaxTimer;
             },
             () =>
@@ -1818,6 +1798,7 @@ internal static class HudManagerStartPatch
                 invisibleWriter.Write(true);
                 invisibleWriter.EndRPC();
                 RPCProcedure.setJackalSwoop(PlayerControl.LocalPlayer.PlayerId, true);
+                jackalSwoopButton.TriggerEffect(Jackal.duration);
             },
             () =>
             {   /* Can See */
@@ -1833,14 +1814,14 @@ internal static class HudManagerStartPatch
                 jackalSwoopButton.Timer = jackalSwoopButton.MaxTimer;
                 jackalSwoopButton.IsEffectActive = false;
                 jackalSwoopButton.actionButton.cooldownTimerText.color = Palette.EnabledColor;
+                PlayerControl.LocalPlayer?.RemoveOutfit(OutfitSource.Jackal);
                 Jackal.isInvisable = false;
+                Jackal.swoopTimer = 0f;
             },
             Phantom.SwoopButtonSprite,
             __instance,
             __instance.AbilityButton,
             secondaryAbilityInput.keyCode,
-            true,
-            Jackal.duration,
             () => { jackalSwoopButton.Timer = jackalSwoopButton.MaxTimer; },
             buttonText: GetString("SwoopText")
         );
@@ -1881,6 +1862,7 @@ internal static class HudManagerStartPatch
                 invisibleWriter.Write(true);
                 invisibleWriter.EndRPC();
                 RPCProcedure.setSwoop(Phantom.Player.PlayerId, true);
+                phantomSwoopButton.TriggerEffect(Phantom.duration);
             },
             () => { /* Can See */ return Phantom.Player != null && Phantom.Player == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead; },
             () =>
@@ -1893,14 +1875,14 @@ internal static class HudManagerStartPatch
                 phantomSwoopButton.Timer = phantomSwoopButton.MaxTimer;
                 phantomSwoopButton.IsEffectActive = false;
                 phantomSwoopButton.actionButton.cooldownTimerText.color = Palette.EnabledColor;
+                PlayerControl.LocalPlayer?.RemoveOutfit(OutfitSource.Phantom);
                 Phantom.isInvisable = false;
+                Phantom.swoopTimer = 0f;
             },
             Phantom.SwoopButtonSprite,
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Phantom.duration,
             () => { phantomSwoopButton.Timer = phantomSwoopButton.MaxTimer; },
             buttonText: GetString("SwoopText")
         );
@@ -1978,7 +1960,7 @@ internal static class HudManagerStartPatch
                 writer.Write(Pavlovsdogs.currentTarget.PlayerId);
                 writer.EndRPC();
                 RPCProcedure.pavlovsCreateDog(Pavlovsdogs.currentTarget.PlayerId);
-                SoundEffectsManager.play("jackalSidekick");
+                SoundEffectsManager.Play("jackalSidekick");
 
                 pavlovsownerCreateDogButton.Timer = pavlovsownerCreateDogButton.MaxTimer;
             },
@@ -2015,18 +1997,16 @@ internal static class HudManagerStartPatch
                 var writer = StartRPC(CustomRPC.PavlovsRing);
                 writer.Write(Pavlovsdogs.ringDuration);
                 writer.EndRPC();
-                SoundEffectsManager.play("ring");
+                SoundEffectsManager.Play("ring");
+                pavlovsdogsRingButton.TriggerEffect(Pavlovsdogs.ringDuration);
             },
             () =>
             {
-                return Pavlovsdogs.pavlovsowner.IsAlive()
-                    && Pavlovsdogs.pavlovsowner.AmOwner
-                    && Pavlovsdogs.ringEnable
-                    && Pavlovsdogs.pavlovsdogs.Any(x => x.IsAlive());
+                return Pavlovsdogs.pavlovsowner.IsAlive() && Pavlovsdogs.pavlovsowner.AmOwner && Pavlovsdogs.ringEnable;
             },
             () =>
             {
-                return PlayerControl.LocalPlayer.CanMove;
+                return PlayerControl.LocalPlayer.CanMove && Pavlovsdogs.pavlovsdogs.Any(x => x.IsAlive());
             },
             () =>
             {
@@ -2037,8 +2017,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Pavlovsdogs.ringDuration,
             () =>
             {
                 pavlovsdogsRingButton.IsEffectActive = false;
@@ -2060,12 +2038,12 @@ internal static class HudManagerStartPatch
                 var id = getAvailableId();
 
                 var writer = StartRPC(CustomRPC.Mine);
-                writer.Write(id);
                 writer.Write(PlayerControl.LocalPlayer.PlayerId);
+                writer.Write(id);
                 writer.WriteBytesAndSize(buff);
                 writer.Write(0.01f);
+                RPCProcedure.Mine(PlayerControl.LocalPlayer.PlayerId, id, buff, 0.01f);
                 writer.EndRPC();
-                RPCProcedure.Mine(id, buff, 0.01f);
             },
             () =>
             {
@@ -2215,6 +2193,7 @@ internal static class HudManagerStartPatch
                 writer.Write(false);
                 writer.EndRPC();
                 RPCProcedure.grenadierFlash(false);
+                grenadierFlashButton.TriggerEffect(Grenadier.duration);
             },
             () =>
             {
@@ -2243,8 +2222,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Grenadier.duration,
             () =>
             {
                 grenadierFlashButton.Timer = grenadierFlashButton.MaxTimer;
@@ -2292,6 +2269,7 @@ internal static class HudManagerStartPatch
                 Werewolf.hasImpostorVision = true;
                 werewolfKillButton.Timer = 0f;
                 werewolfRampageButton.PositionOffset = new Vector3(0, 1.92f, 0);
+                werewolfRampageButton.TriggerEffect(Werewolf.rampageDuration);
             },
             () =>
             {
@@ -2318,8 +2296,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.KillButton,
             modKillInput.keyCode,
-            true,
-            Werewolf.rampageDuration,
             () =>
             {
                 werewolfRampageButton.Timer = werewolfRampageButton.MaxTimer;
@@ -2420,7 +2396,7 @@ internal static class HudManagerStartPatch
                 writer.Write(Eraser.currentTarget.PlayerId);
                 writer.EndRPC();
                 RPCProcedure.setFutureErased(Eraser.currentTarget.PlayerId);
-                SoundEffectsManager.play("eraserErase");
+                SoundEffectsManager.Play("eraserErase");
             },
             () =>
             {
@@ -2455,7 +2431,7 @@ internal static class HudManagerStartPatch
                 writer.Write(PartTimer.currentTarget.PlayerId);
                 writer.EndRPC();
                 RPCProcedure.partTimerSet(PartTimer.currentTarget.PlayerId);
-                SoundEffectsManager.play("jackalSidekick");
+                SoundEffectsManager.Play("jackalSidekick");
 
                 partTimerButton.Timer = partTimerButton.MaxTimer;
             },
@@ -2493,7 +2469,7 @@ internal static class HudManagerStartPatch
                 writer.Write(pos);
                 writer.EndRPC();
                 RPCProcedure.placeJackInTheBox(PlayerControl.LocalPlayer, pos);
-                SoundEffectsManager.play("tricksterPlaceBox");
+                SoundEffectsManager.Play("tricksterPlaceBox");
             },
             () =>
             {
@@ -2518,7 +2494,8 @@ internal static class HudManagerStartPatch
                 var writer = StartRPC(CustomRPC.LightsOut);
                 writer.EndRPC();
                 RPCProcedure.lightsOut();
-                SoundEffectsManager.play("lighterLight");
+                SoundEffectsManager.Play("lighterLight");
+                lightsOutButton.TriggerEffect(Trickster.lightsOutDuration);
             },
             () =>
             {
@@ -2542,12 +2519,10 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Trickster.lightsOutDuration,
             () =>
             {
                 lightsOutButton.Timer = lightsOutButton.MaxTimer;
-                SoundEffectsManager.play("lighterLight");
+                SoundEffectsManager.Play("lighterLight");
             },
             buttonText: GetString("LightsOutText")
         );
@@ -2565,7 +2540,7 @@ internal static class HudManagerStartPatch
                 RPCProcedure.cleanBody(db.ParentId, Cleaner.cleaner.PlayerId);
 
                 Cleaner.cleaner.killTimer = cleanerCleanButton.Timer = cleanerCleanButton.MaxTimer;
-                SoundEffectsManager.play("cleanerClean");
+                SoundEffectsManager.Play("cleanerClean");
             },
             () =>
             {
@@ -2587,7 +2562,7 @@ internal static class HudManagerStartPatch
 
         // Butcher Dissection
         butcherDissectionButton = new CustomButton(
-            () => { },
+            () => { butcherDissectionButton.TriggerEffect(Butcher.dissectionDuration); },
             () =>
             {
                 return Butcher.butcher != null && Butcher.butcher == PlayerControl.LocalPlayer &&
@@ -2604,31 +2579,10 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Butcher.dissectionDuration,
             () =>
             {
                 if (Butcher.dissectedId == byte.MaxValue) return;
-                var list = new List<Vector3>();
-                list.AddRange(MapData.MapSpawnPosition(false));
-                list.AddRange(MapData.FindVentSpawnPositions(false));
-                list.Shuffle();
-
-                for (var i = 0; i < Butcher.dissectedBodyCount; i++)
-                {
-                    var pos = list.RandomTake();
-                    var writer = StartRPC(CustomRPC.CreateDeadBody);
-                    writer.Write(Butcher.dissectedId);
-                    writer.Write(pos);
-                    writer.Write(i);
-                    writer.EndRPC();
-                    RPCProcedure.CreateDeadBody(Butcher.dissectedId, pos, i);
-                    list.Remove(pos);
-                }
-
-                Butcher.dissectedId = byte.MaxValue;
-                Butcher.canDissection = false;
-                SoundEffectsManager.play("cleanerClean");
+                Butcher.DissectionBody(Butcher.dissectedId);
             },
             buttonText: GetString("DissectionText")
         );
@@ -2724,7 +2678,7 @@ internal static class HudManagerStartPatch
                     Warlock.curseVictim = Warlock.currentTarget;
                     warlockCurseButton.Sprite = Warlock.curseKillButtonSprite;
                     warlockCurseButton.Timer = 1f;
-                    SoundEffectsManager.play("warlockCurse");
+                    SoundEffectsManager.Play("warlockCurse");
 
                     // Ghost Info
                     var writer = StartRPC(CustomRPC.ShareGhostInfo);
@@ -2836,7 +2790,7 @@ internal static class HudManagerStartPatch
                     RPCProcedure.placeCamera(buff);
                 }
 
-                SoundEffectsManager.play("securityGuardPlaceCam"); // Same sound used for both types (cam or vent)!
+                SoundEffectsManager.Play("securityGuardPlaceCam"); // Same sound used for both types (cam or vent)!
                 securityGuardButton.Timer = securityGuardButton.MaxTimer;
             },
             () =>
@@ -2934,6 +2888,7 @@ internal static class HudManagerStartPatch
 
                 if (SecurityGuard.cantMove) PlayerControl.LocalPlayer.moveable = false;
                 PlayerControl.LocalPlayer.NetTransform.Halt(); // Stop current movement 
+                securityGuardCamButton.TriggerEffect(SecurityGuard.duration);
             },
             () =>
             {
@@ -2963,8 +2918,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            0f,
             () =>
             {
                 securityGuardCamButton.Timer = securityGuardCamButton.MaxTimer;
@@ -2981,8 +2934,8 @@ internal static class HudManagerStartPatch
             {
                 if (CheckUseAbility(PlayerControl.LocalPlayer, Arsonist.currentTarget)) return;
                 Arsonist.douseTarget = Arsonist.currentTarget;
-                arsonistButton.HasEffect = true;
-                SoundEffectsManager.play("arsonistDouse");
+                SoundEffectsManager.Play("arsonistDouse");
+                arsonistButton.TriggerEffect(Arsonist.duration);
             },
             () =>
             {
@@ -3027,8 +2980,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Arsonist.duration,
             () =>
             {
                 if (Arsonist.douseTarget != null) Arsonist.dousedPlayers.Add(Arsonist.douseTarget);
@@ -3106,7 +3057,7 @@ internal static class HudManagerStartPatch
                 RPCProcedure.cleanBody(db.ParentId, Vulture.vulture.PlayerId);
 
                 Vulture.cooldown = vultureEatButton.Timer = vultureEatButton.MaxTimer;
-                SoundEffectsManager.play("vultureEat");
+                SoundEffectsManager.Play("vultureEat");
             },
             () =>
             {
@@ -3155,7 +3106,7 @@ internal static class HudManagerStartPatch
         );
 
         specterRememberButton = new CustomButton(
-            () => { },
+            () => { specterRememberButton.TriggerEffect(Specter.duration); },
             () =>
             {
                 return Specter.Player != null && Specter.Player == PlayerControl.LocalPlayer &&
@@ -3179,8 +3130,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             secondaryAbilityInput.keyCode,
-            true,
-            Specter.duration,
             () =>
             {
                 var target = Specter.Target;
@@ -3200,8 +3149,8 @@ internal static class HudManagerStartPatch
                 if (Alchemyst.target != null)
                 {
                     Alchemyst.soulTarget = Alchemyst.target;
-                    alchemystButton.HasEffect = true;
-                    SoundEffectsManager.play("mediumAsk");
+                    SoundEffectsManager.Play("mediumAsk");
+                    alchemystButton.TriggerEffect(Alchemyst.duration);
                 }
             },
             () =>
@@ -3245,8 +3194,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Alchemyst.duration,
             () =>
             {
                 alchemystButton.Timer = alchemystButton.MaxTimer;
@@ -3312,7 +3259,7 @@ internal static class HudManagerStartPatch
                     Alchemyst.souls.Remove(target);
                 }
 
-                SoundEffectsManager.stop("mediumAsk");
+                SoundEffectsManager.Stop("mediumAsk");
             },
             buttonText: GetString("MediumText")
         );
@@ -3360,16 +3307,17 @@ internal static class HudManagerStartPatch
                 {
                     if (CheckUseAbility(PlayerControl.LocalPlayer, Pursuer.target)) return;
                     var writer = StartRPC(CustomRPC.SetBlanked);
+                    writer.Write(PlayerControl.LocalPlayer.PlayerId);
                     writer.Write(Pursuer.target.PlayerId);
                     writer.Write(false);
                     writer.EndRPC();
-                    RPCProcedure.SetBlanked(Pursuer.target.PlayerId, false);
+                    RPCProcedure.SetBlanked(PlayerControl.LocalPlayer.PlayerId, Pursuer.target.PlayerId, false);
 
                     Pursuer.target = null;
 
                     Pursuer.blanks++;
                     pursuerButton.Timer = pursuerButton.MaxTimer;
-                    SoundEffectsManager.play("pursuerBlank");
+                    SoundEffectsManager.Play("pursuerBlank");
                 }
             },
             () =>
@@ -3403,6 +3351,7 @@ internal static class HudManagerStartPatch
                 writer.EndRPC();
                 RPCProcedure.survivorVestActive(PlayerControl.LocalPlayer.PlayerId, Survivor.vestDuration);
                 Survivor.vestUsed++;
+                survivorVestButton.TriggerEffect(Survivor.vestDuration);
             },
             () =>
             {
@@ -3424,8 +3373,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Survivor.vestDuration,
             () => { survivorVestButton.Timer = survivorVestButton.MaxTimer; },
             buttonText: GetString("VestButton")
         );
@@ -3438,16 +3385,17 @@ internal static class HudManagerStartPatch
                 {
                     if (CheckUseAbility(PlayerControl.LocalPlayer, Survivor.target)) return;
                     var writer = StartRPC(CustomRPC.SetBlanked);
+                    writer.Write(PlayerControl.LocalPlayer.PlayerId);
                     writer.Write(Survivor.target.PlayerId);
                     writer.Write(false);
                     writer.EndRPC();
-                    RPCProcedure.SetBlanked(Survivor.target.PlayerId, false);
+                    RPCProcedure.SetBlanked(PlayerControl.LocalPlayer.PlayerId, Survivor.target.PlayerId, false);
 
                     Survivor.target = null;
 
                     Survivor.blanksUsed++;
                     survivorBlanksButton.Timer = survivorBlanksButton.MaxTimer;
-                    SoundEffectsManager.play("pursuerBlank");
+                    SoundEffectsManager.Play("pursuerBlank");
                 }
             },
             () =>
@@ -3480,7 +3428,8 @@ internal static class HudManagerStartPatch
                 {
                     if (CheckUseAbility(PlayerControl.LocalPlayer, Witch.currentTarget)) return;
                     Witch.spellCastingTarget = Witch.currentTarget;
-                    SoundEffectsManager.play("witchSpell");
+                    SoundEffectsManager.Play("witchSpell");
+                    witchSpellButton.TriggerEffect(Witch.spellCastingDuration);
                 }
             },
             () =>
@@ -3500,7 +3449,7 @@ internal static class HudManagerStartPatch
                     if (Spy.spy != null && !Witch.canSpellAnyone) untargetables.Add(Spy.spy);
                 }
 
-                Witch.currentTarget = SetTarget(untargetables, !Witch.canSpellAnyone, distances: Witch.spellRangeExtension);
+                Witch.currentTarget = SetTarget(untargetables, !Witch.canSpellAnyone, distances: Witch.spellRangeExtension - 1f);
                 SetPlayerOutline(Witch.currentTarget, Witch.color);
 
                 witchSpellButton.showTargetNameOnButton(Witch.currentTarget);
@@ -3522,8 +3471,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Witch.spellCastingDuration,
             () =>
             {
                 if (Witch.spellCastingTarget == null) return;
@@ -3676,7 +3623,7 @@ internal static class HudManagerStartPatch
                     if (CheckUseAbility(PlayerControl.LocalPlayer, Ninja.currentTarget)) return;
                     Ninja.ninjaMarked = Ninja.currentTarget;
                     ninjaButton.Timer = 5f;
-                    SoundEffectsManager.play("warlockCurse");
+                    SoundEffectsManager.Play("warlockCurse");
 
                     // Ghost Info
                     writer = StartRPC(CustomRPC.ShareGhostInfo);
@@ -3726,6 +3673,7 @@ internal static class HudManagerStartPatch
                 writer.EndRPC();
                 RPCProcedure.blackmailPlayer(target.PlayerId);
                 Blackmailer.currentTarget = null;
+                blackmailerButton.TriggerEffect(1f);
             },
             () =>
             {
@@ -3748,8 +3696,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            1f,
             () => { },
             false,
             buttonText: GetString("BlackmailerText")
@@ -3770,7 +3716,7 @@ internal static class HudManagerStartPatch
                 writer.EndRPC();
                 RPCProcedure.setTrap(PlayerControl.LocalPlayer.PlayerId, buff);
 
-                SoundEffectsManager.play("trapperTrap");
+                SoundEffectsManager.Play("trapperTrap");
                 trapperButton.Timer = trapperButton.MaxTimer;
             },
             () =>
@@ -3797,23 +3743,21 @@ internal static class HudManagerStartPatch
             {
                 var pos = PlayerControl.LocalPlayer.transform.position;
 
-                if (Terrorist.selfExplosion)
-                {
-                    terroristButton.HasEffect = false;
-                }
-                else
-                {
-                    SoundEffectsManager.play("trapperTrap");
-                    terroristButton.HasEffect = true;
-                }
-
                 var writer = StartRPC(CustomRPC.PlaceBomb);
                 writer.Write(PlayerControl.LocalPlayer.PlayerId);
                 writer.Write(pos);
                 writer.EndRPC();
                 RPCProcedure.placeBomb(PlayerControl.LocalPlayer, pos);
 
-                terroristButton.Timer = terroristButton.MaxTimer;
+                if (Terrorist.selfExplosion)
+                {
+                    terroristButton.Timer = terroristButton.MaxTimer;
+                }
+                else
+                {
+                    SoundEffectsManager.Play("trapperTrap");
+                    terroristButton.TriggerEffect(Terrorist.destructionTime + Terrorist.bombActiveAfter);
+                }
             },
             () =>
             {
@@ -3832,8 +3776,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            Terrorist.destructionTime,
             () =>
             {
                 terroristButton.Timer = terroristButton.MaxTimer;
@@ -3846,13 +3788,12 @@ internal static class HudManagerStartPatch
         defuseButton = new CustomButton(
             () =>
             {
-                defuseButton.EffectDuration = Terrorist.defuseDuration;
-                defuseButton.HasEffect = true;
+                defuseButton.TriggerEffect(Terrorist.defuseDuration);
             },
             () =>
             {
 
-                if (!Bomb.AllObjects.OfType<Bomb>().Any() || Terrorist.selfExplosion)
+                if (!Terrorist.canDefuse || Terrorist.selfExplosion || !Bomb.AllObjects.OfType<Bomb>().Any())
                 {
                     Bomb.TargetBomb = null;
                     return false;
@@ -3873,14 +3814,13 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             hotkey: null,
-            true,
-            Terrorist.defuseDuration,
             () =>
             {
                 var writer = StartRPC(CustomRPC.DefuseBomb);
+                writer.Write(PlayerControl.LocalPlayer.PlayerId);
                 writer.Write(Bomb.TargetBomb.NetworkId);
                 writer.EndRPC();
-                RPCProcedure.defuseBomb(Bomb.TargetBomb.NetworkId);
+                RPCProcedure.defuseBomb(PlayerControl.LocalPlayer.PlayerId, Bomb.TargetBomb.NetworkId);
 
                 defuseButton.Timer = 0f;
             },
@@ -3948,10 +3888,9 @@ internal static class HudManagerStartPatch
                     writer.Write(pos);
                     writer.EndRPC();
                     RPCProcedure.yoyoMarkLocation(pos);
-                    SoundEffectsManager.play("tricksterPlaceBox");
+                    SoundEffectsManager.Play("tricksterPlaceBox");
                     yoyoButton.Sprite = Yoyo.blinkButtonSprite;
                     yoyoButton.Timer = 10f;
-                    yoyoButton.HasEffect = false;
                     yoyoButton.buttonText = "BlinkText".Translate();
                 }
                 else
@@ -3967,11 +3906,9 @@ internal static class HudManagerStartPatch
                     writer.Write(pos);
                     writer.EndRPC();
                     RPCProcedure.yoyoBlink(true, pos);
-                    yoyoButton.EffectDuration = Yoyo.blinkDuration;
-                    yoyoButton.Timer = 10f;
-                    yoyoButton.HasEffect = true;
                     yoyoButton.buttonText = "ReturningText".Translate();
-                    SoundEffectsManager.play("morphlingMorph");
+                    SoundEffectsManager.Play("morphlingMorph");
+                    yoyoButton.TriggerEffect(Yoyo.blinkDuration);
                 }
             },
             () => { return Yoyo.yoyo != null && Yoyo.yoyo == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead; },
@@ -3992,16 +3929,11 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            false,
-            Yoyo.blinkDuration,
             () =>
             {
                 if (Yoyo.yoyo.IsUsingTransportation)
                 {
-                    yoyoButton.Timer = 0.5f;
-                    yoyoButton.EffectTimer = 0.5f;
-                    yoyoButton.IsEffectActive = true;
-                    yoyoButton.actionButton.cooldownTimerText.color = new Color(0F, 0.8F, 0F);
+                    yoyoButton.TriggerEffect(0.5f);
                     return;
                 }
                 else if (Yoyo.yoyo.inVent)
@@ -4020,10 +3952,9 @@ internal static class HudManagerStartPatch
                 yoyoButton.Timer = yoyoButton.MaxTimer;
                 yoyoButton.IsEffectActive = false;
                 yoyoButton.actionButton.cooldownTimerText.color = Palette.EnabledColor;
-                yoyoButton.HasEffect = false;
                 yoyoButton.Sprite = Yoyo.markButtonSprite;
                 yoyoButton.buttonText = "YoyoMarkText".Translate();
-                SoundEffectsManager.play("morphlingMorph");
+                SoundEffectsManager.Play("morphlingMorph");
                 if (Minigame.Instance)
                     Minigame.Instance.Close();
             },
@@ -4039,6 +3970,7 @@ internal static class HudManagerStartPatch
                    __instance.InitMap();
                    MapBehaviour.Instance.ShowCountOverlay(allowedToMove: true, showLivePlayerPosition: true, includeDeadBodies: true);
                }
+               yoyoAdminTableButton.TriggerEffect(10f);
            },
            () => { return Yoyo.yoyo.IsAlive() && Yoyo.yoyo == PlayerControl.LocalPlayer && Yoyo.hasAdminTable; },
            () =>
@@ -4055,8 +3987,6 @@ internal static class HudManagerStartPatch
            __instance,
             __instance.AbilityButton,
            secondaryAbilityInput.keyCode,
-           true,
-           0f,
            () => PlayerControl.LocalPlayer.IsAlive() && PlayerControl.LocalPlayer.CanMove,
            () =>
            {
@@ -4107,6 +4037,7 @@ internal static class HudManagerStartPatch
             () =>
             {
                 Redemptor.Revelating = true;
+                redemptorRevelationButton.TriggerEffect(Redemptor.revelationDuration);
             },
             () =>
             {
@@ -4127,8 +4058,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             secondaryAbilityInput.keyCode,
-            true,
-            Redemptor.revelationDuration,
             () =>
             {
                 Redemptor.Revelating = false;
@@ -4144,6 +4073,7 @@ internal static class HudManagerStartPatch
                 writer.Write(true);
                 writer.EndRPC();
                 Redemptor.RedemptorPrayer(true);
+                redemptorPrayerButton.TriggerEffect(Redemptor.prayerDuration);
             },
             () =>
             {
@@ -4168,8 +4098,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             modKillInput.keyCode,
-            true,
-            Redemptor.prayerDuration,
             () =>
             {
                 var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.RedemptorPrayer);
@@ -4543,12 +4471,13 @@ internal static class HudManagerStartPatch
         gunsmithAddBullets = new CustomButton(
             () =>
             {
-                PlayerControl.LocalPlayer.SetKillTimer(Gunsmith.KillCooldown * Mini.Multiplier);
-                Gunsmith.remainingChange++;
+                PlayerControl.LocalPlayer.SetKillTimer(Gunsmith.KillCooldown);
+                var remaining = Gunsmith.remainingChange + 1;
                 var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.SyncGunsmithChange);
-                writer.Write(Gunsmith.remainingChange);
+                writer.Write(remaining);
                 writer.EndRPC();
-                SoundEffectsManager.play("SniperEquip");
+                Gunsmith.SyncGunsmithChange(remaining);
+                SoundEffectsManager.Play("SniperEquip");
             },
             () =>
             {
@@ -4569,11 +4498,12 @@ internal static class HudManagerStartPatch
         gunsmithGetBullets = new CustomButton(
             () =>
             {
-                PlayerControl.LocalPlayer.killTimer = Gunsmith.setKillCooldown;
-                Gunsmith.remainingChange--;
+                PlayerControl.LocalPlayer.SetKillTimer(Gunsmith.setKillCooldown);
+                var remaining = Gunsmith.remainingChange - 1;
                 var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.SyncGunsmithChange);
-                writer.Write(Gunsmith.remainingChange);
+                writer.Write(remaining);
                 writer.EndRPC();
+                Gunsmith.SyncGunsmithChange(remaining);
             },
             () =>
             {
@@ -4582,7 +4512,7 @@ internal static class HudManagerStartPatch
             () =>
             {
                 if (gunsmithGetBullets.ButtonTitle != null) gunsmithGetBullets.ButtonTitle.text = $"{Gunsmith.remainingChange} / {Gunsmith.maxChangeCount}";
-                return PlayerControl.LocalPlayer.CanMove && PlayerControl.LocalPlayer.killTimer > Gunsmith.setKillCooldown && Gunsmith.remainingChange > 0;
+                return PlayerControl.LocalPlayer.CanMove && PlayerControl.LocalPlayer.killTimer > GetModifiedKillCooldown(Gunsmith.setKillCooldown) && Gunsmith.remainingChange > 0;
             },
             () => { },
             Gunsmith.GetButton,
@@ -4596,11 +4526,12 @@ internal static class HudManagerStartPatch
             () =>
             {
                 var target = Berserker.currentTarget;
-                if (CheckUseAbility(PlayerControl.LocalPlayer, target)) return;
+                if (target == null || CheckUseAbility(PlayerControl.LocalPlayer, target)) return;
+                if (Mini.mini != null && target == Mini.mini && !Mini.isGrownUp) return;
+                if (ModOption.shieldFirstKill && ModOption.firstKillPlayer == target) return;
                 if (!RpcCustomMurderPlayer(PlayerControl.LocalPlayer, target)) return;
 
-                berserkerKillButton.EffectDuration = Berserker.GetDuration();
-                target = null;
+                berserkerKillButton.TriggerEffect(Berserker.GetDuration());
             },
             () =>
             {
@@ -4637,18 +4568,17 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.KillButton,
             modKillInput.keyCode,
-            true,
-            0.5f,
             () =>
             {
-                return PlayerControl.LocalPlayer.CanMove && Berserker.currentTarget;
+                return PlayerControl.LocalPlayer.CanMove && Berserker.currentTarget != null;
             },
             () =>
             {
                 var target = Berserker.currentTarget;
-                if (CheckUseAbility(PlayerControl.LocalPlayer, target)) return;
+                if (target == null || CheckUseAbility(PlayerControl.LocalPlayer, target)) return;
+                if (Mini.mini != null && target == Mini.mini && !Mini.isGrownUp) return;
+                if (ModOption.shieldFirstKill && ModOption.firstKillPlayer == target) return;
                 if (!RpcCustomMurderPlayer(PlayerControl.LocalPlayer, target)) return;
-                target = null;
             },
             () =>
             {
@@ -4664,11 +4594,12 @@ internal static class HudManagerStartPatch
             {
                 var deadBody = Poltergeist.targetBody;
                 if (deadBody == null) return;
+                var pos = PlayerControl.LocalPlayer.GetTruePosition();
                 var writer = StartRPC(CustomRPC.PoltergeistMove);
                 writer.Write(deadBody.ParentId);
-                writer.Write(PlayerControl.LocalPlayer.GetTruePosition());
+                writer.Write(pos);
                 writer.EndRPC();
-                Poltergeist.MoveDeadBody(deadBody.ParentId, PlayerControl.LocalPlayer.GetTruePosition());
+                Poltergeist.MoveDeadBody(deadBody.ParentId, pos);
 
                 poltergeistButton.Timer = poltergeistButton.MaxTimer;
             },
@@ -4733,8 +4664,9 @@ internal static class HudManagerStartPatch
                 writer.EndRPC();
                 Jailor.JailPlayer(PlayerControl.LocalPlayer, target);
 
-                SoundEffectsManager.play("deputyHandcuff");
+                SoundEffectsManager.Play("deputyHandcuff");
                 Jailor.currentTarget = null;
+                jailorButton.TriggerEffect(1f);
             },
             () =>
             {
@@ -4760,8 +4692,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            1f,
             () => { },
             buttonText: GetString("jailButtonText")
         );
@@ -4838,7 +4768,7 @@ internal static class HudManagerStartPatch
             () =>
             {
                 marionetteButton.Timer = marionetteButton.MaxTimer;
-                if (!Decoy.DecoyPermanent) Marionette.SetMarionetteMode(0);
+                if (Marionette.decoy is not { Permanent: true }) Marionette.SetMarionetteMode(0);
             },
             Marionette.decoyButtonSprite,
             __instance,
@@ -4869,11 +4799,11 @@ internal static class HudManagerStartPatch
             },
             () =>
             {
-                if (marionetteCameraButton.ButtonTitle != null && Marionette.decoy != null)
+                if (marionetteCameraButton.ButtonTitle != null && Marionette.decoy is { } titleDecoy)
                 {
-                    marionetteCameraButton.ButtonTitle.text = Decoy.DecoyPermanent
-                    ? $"持续存在{(Decoy.ResetPlaceAfterMeeting ? "|会议重置" : "")}"
-                    : (Decoy.DecoyDuration - Marionette.decoy.elapsedTime).ToString("00");
+                    marionetteCameraButton.ButtonTitle.text = titleDecoy.Permanent
+                    ? $"持续存在{(titleDecoy.ResetPlaceAfterMeeting ? "|会议重置" : "")}"
+                    : (titleDecoy.Duration - titleDecoy.elapsedTime).ToString("00");
                 }
 
                 return PlayerControl.LocalPlayer.CanMove || HudManager.Instance.PlayerCam.Target != PlayerControl.LocalPlayer;
@@ -4932,6 +4862,7 @@ internal static class HudManagerStartPatch
                 RPCProcedure.PlaceClogGhost(PlayerControl.LocalPlayer, PlayerControl.LocalPlayer.transform.position);
                 Clog.UsedNum++;
                 Clog.IsUsed = true;
+                clogPlaceGhost.TriggerEffect(Clog.GhostDuration);
             },
             () => { return Clog.Player != null && PlayerControl.LocalPlayer == Clog.Player && PlayerControl.LocalPlayer.Data.IsDead; },
             () =>
@@ -4948,8 +4879,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             secondaryAbilityInput.keyCode,
-            true,
-            Clog.GhostDuration,
             () =>
             {
                 clogPlaceGhost.IsEffectActive = false;
@@ -4967,7 +4896,7 @@ internal static class HudManagerStartPatch
                 writer.Write(Oracle.CurrentTarget.PlayerId);
                 writer.Write((int)Oracle.CRoleType.None);
                 writer.EndRPC();
-                Oracle.Confesser = Oracle.CurrentTarget;
+                Oracle.SetConfesser(Oracle.CurrentTarget, Oracle.CRoleType.None);
 
                 oracleButton.Timer = oracleButton.MaxTimer;
             },
@@ -5059,7 +4988,7 @@ internal static class HudManagerStartPatch
             () =>
             {
                 TrapperPlus.PlaceLocalInfoTrap();
-                SoundEffectsManager.play("trapperTrap");
+                SoundEffectsManager.Play("trapperTrap");
                 trapperPlusButton.Timer = trapperPlusButton.MaxTimer;
             },
             () => TrapperPlus.Player != null && TrapperPlus.Player == PlayerControl.LocalPlayer && !PlayerControl.LocalPlayer.Data.IsDead,
@@ -5131,7 +5060,7 @@ internal static class HudManagerStartPatch
                 writer.EndRPC();
                 SoulSight.Suicide(PlayerControl.LocalPlayer);
 
-                soulSightButton.EffectDuration = 10f;
+                soulSightButton.TriggerEffect(10f);
             },
             () =>
             {
@@ -5149,8 +5078,6 @@ internal static class HudManagerStartPatch
             __instance,
             __instance.AbilityButton,
             abilityInput.keyCode,
-            true,
-            SoulSight.RespawnTimer,
             () => { return true; },
             () => { },
             () =>

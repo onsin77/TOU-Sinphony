@@ -63,13 +63,15 @@ public static class Bomber
 
             ActiveBomb.HasBombPlayer = target;
             ActiveBomb.TimeLeft += 0.5f;
-            GameDataManager.RecordEvent("giveBomb", player?.PlayerId, target?.PlayerId);
+            if (AmongUsClient.Instance.AmHost)
+                GameDataManager.RpcRecordEvent("giveBomb", player?.PlayerId, target?.PlayerId);
         }
         else
         {
             ActiveBomb?.Destroy();
             ActiveBomb = new Bomb(target, bombDelay, bombTimer);
-            GameDataManager.RecordEvent("giveBomb", player?.PlayerId, target?.PlayerId);
+            if (AmongUsClient.Instance.AmHost)
+                GameDataManager.RpcRecordEvent("giveBomb", player?.PlayerId, target?.PlayerId);
         }
     }
 
@@ -116,11 +118,11 @@ public static class Bomber
         {
             if (oldPlayer == PlayerControl.LocalPlayer)
             {
-                SoundEffectsManager.stop("timemasterShield");
+                SoundEffectsManager.Stop("timemasterShield");
             }
             if (newPlayer == PlayerControl.LocalPlayer && IsActive)
             {
-                SoundEffectsManager.play("timemasterShield");
+                SoundEffectsManager.Play("timemasterShield");
             }
         }
 
@@ -134,7 +136,7 @@ public static class Bomber
             {
                 IsActive = true;
                 if (HasBombPlayer == PlayerControl.LocalPlayer)
-                    SoundEffectsManager.play("timemasterShield");
+                    SoundEffectsManager.Play("timemasterShield");
             }
 
             if (Player.IsDead() || HasBombPlayer.IsDead())
@@ -184,7 +186,7 @@ public static class Bomber
             if (_destroyed) return;
             _destroyed = true;
             IsActive = false;
-            SoundEffectsManager.stop("timemasterShield");
+            SoundEffectsManager.Stop("timemasterShield");
             HasBombPlayer = null;
         }
     }

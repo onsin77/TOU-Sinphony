@@ -39,8 +39,9 @@ internal class LateTask
                     TasksToRemove.Add(task);
                 }
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                Error(e, "LateTask");
                 TasksToRemove.Add(task);
             }
         }
@@ -53,7 +54,8 @@ internal class ModManagerLateUpdatePatch
 {
     public static void Prefix(ModManager __instance)
     {
-        __instance.ShowModStamp();
-        LateTask.Update(Time.fixedDeltaTime / 2);
+        if (__instance.localCamera != null || Camera.main != null)
+            __instance.ShowModStamp();
+        LateTask.Update(Time.deltaTime);
     }
 }

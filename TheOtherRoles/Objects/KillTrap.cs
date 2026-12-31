@@ -4,28 +4,26 @@ public class KillTrap : NetworkCustomObject
 {
     static KillTrap()
     {
-        Register<KillTrap>((pos, payload) => new KillTrap(PlayerById(payload[0]), pos));
+        Register<KillTrap>((pos, payload) => OwnerFrom(payload) is { } owner ? new KillTrap(owner, pos) : null);
     }
 
     public static Sprite trapSprite = new ResourceSprite("Trap.png", 300);
-    public static AudioRolloffMode rollOffMode = AudioRolloffMode.Linear;
-    public AudioSource audioSource;
+    public AudioSource countdownSource;
     public bool isDisabled;
     public bool isTriggered;
     public bool IsKilled;
-    public PlayerControl trapper;
     public PlayerControl target;
 
     public static Sprite trapActiveSprite = new ResourceSprite("TrapActive.png", 300);
-    public static AudioClip place => SoundEffectsManager.get("TrapperPlace");
-    public static AudioClip activate => SoundEffectsManager.get("TrapperActivate");
-    public static AudioClip disable => SoundEffectsManager.get("TrapperDisable");
-    public static AudioClip countdown => SoundEffectsManager.get("TrapperCountdown");
-    public static AudioClip kill => SoundEffectsManager.get("TrapperKill");
+    public static AudioClip place => SoundEffectsManager.Get("TrapperPlace");
+    public static AudioClip activate => SoundEffectsManager.Get("TrapperActivate");
+    public static AudioClip disable => SoundEffectsManager.Get("TrapperDisable");
+    public static AudioClip countdown => SoundEffectsManager.Get("TrapperCountdown");
+    public static AudioClip kill => SoundEffectsManager.Get("TrapperKill");
 
-    public KillTrap(PlayerControl trapper, Vector3 pos)
+    public KillTrap(PlayerControl trapper, Vector3 pos) : base(trapper)
     {
-        var traps = AllObjects.OfType<KillTrap>().Where(x => x.trapper == trapper);
+        var traps = AllObjects.OfType<KillTrap>().Where(x => x != this && x.Owner == trapper);
         // 最初の罠を消す
         if (traps.Count() >= EvilTrapper.numTrap)
         {
@@ -46,31 +44,21 @@ public class KillTrap : NetworkCustomObject
 
         _ = new LateTask(() =>
         {
+            if (Renderer == null) return;
             IsActive = true;
             Renderer.color = Color.white;
 
         }, EvilTrapper.extensionTime);
 
         // 音を鳴らす
-        audioSource = GameObject.gameObject.AddComponent<AudioSource>();
-        audioSource.priority = 0;
-        audioSource.spatialBlend = 1;
-        audioSource.volume = 0.6f;
-        audioSource.clip = place;
-        audioSource.loop = false;
-        audioSource.playOnAwake = false;
-        audioSource.maxDistance = EvilTrapper.placeSoundRange;
-        audioSource.minDistance = 0.5f;
-        audioSource.rolloffMode = rollOffMode;
-        audioSource.PlayOneShot(place);
-        this.trapper = trapper;
+        SoundEffectsManager.PlayAtPosition("TrapperPlace", position, range: EvilTrapper.placeSoundRange, volume: 0.6f);
     }
 
     public override void OnDestroy()
     {
         try
         {
-            if (audioSource != null) audioSource?.Stop();
+            SoundEffectsManager.Stop(countdownSource);
         }
         catch { }
         base.OnDestroy();
@@ -78,12 +66,12 @@ public class KillTrap : NetworkCustomObject
 
     public override void OnMeetingEnd(MeetingHud __instance)
     {
-        this?.Destroy();
+        Destroy();
     }
 
     public static void ClearAllTraps(PlayerControl trapper, bool active)
     {
-        var traps = AllObjects.OfType<KillTrap>().Where(x => x.trapper == trapper && (active || !x.isTriggered)).ToArray();
+        var traps = AllObjects.OfType<KillTrap>().Where(x => x.Owner == trapper && (active || !x.isTriggered)).ToArray();
         foreach (var t in traps)
         {
             t?.Destroy();
@@ -98,8 +86,7 @@ public class KillTrap : NetworkCustomObject
 
         trap.isTriggered = true;
         trap.target = target;
-        var spriteRenderer = trap.GameObject.gameObject.GetComponent<SpriteRenderer>();
-        spriteRenderer.sprite = trapActiveSprite;
+        trap.GameObject.GetComponent<SpriteRenderer>().sprite = trapActiveSprite;
 
         ClearAllTraps(trapper, false);
 
@@ -124,14 +111,8 @@ public class KillTrap : NetworkCustomObject
         }
 
         // 音を鳴らす
-        trap.audioSource.Stop();
-        trap.audioSource.loop = true;
-        trap.audioSource.priority = 0;
-        trap.audioSource.spatialBlend = 1;
-        trap.audioSource.maxDistance = EvilTrapper.killSoundRange;
-        trap.audioSource.minDistance = 0.5f;
-        trap.audioSource.clip = countdown;
-        trap.audioSource.Play();
+        SoundEffectsManager.Stop(trap.countdownSource);
+        trap.countdownSource = SoundEffectsManager.PlayAtPosition("TrapperCountdown", trap.GameObject.transform.position, EvilTrapper.killTimer + 0.5f, EvilTrapper.killSoundRange, loop: true, volume: 0.6f);
 
         // ターゲットを動けなくする
         target.NetTransform.Halt();
@@ -151,11 +132,29 @@ public class KillTrap : NetworkCustomObject
                     }
                     return;
                 }
-                else if ((p == 1f) && !target.Data.IsDead)
+                else if (target == null || target.Data == null || target.Data.IsDead)
+                {
+                    if (target != null) target.moveable = true;
+                    moveableFlag = true;
+                    if (!trap.IsKilled)
+                    {
+                        trap.IsKilled = true;
+                        trap.isTriggered = false;
+                        SoundEffectsManager.Stop(trap.countdownSource);
+                        trap.countdownSource = null;
+                        SoundEffectsManager.PlayAtPosition("TrapperKill", trap.GameObject.transform.position, range: EvilTrapper.killSoundRange, volume: 0.6f);
+                        HudManager.Instance.StartCoroutine(Effects.Lerp(SoundEffectsManager.Get("TrapperKill") is { } killClip ? killClip.length + 0.1f : 0.1f, new Action<float>((p) =>
+                        {
+                            if (p == 1f) trap?.Destroy();
+                        })));
+                    }
+                    return;
+                }
+                else if (p == 1f)
                 {
                     // 正常にキルが発生する場合の処理
                     target.moveable = true;
-                    if (PlayerControl.LocalPlayer == trap.trapper)
+                    if (PlayerControl.LocalPlayer == trap.Owner)
                     {
                         var writer = StartRPC(CustomRPC.TrapperKill);
                         writer.Write(PlayerControl.LocalPlayer.PlayerId);
@@ -187,10 +186,11 @@ public class KillTrap : NetworkCustomObject
         if (trap == null) return;
         trap.isTriggered = false;
         trap.isDisabled = true;
-        trap.audioSource.Stop();
-        trap.audioSource.maxDistance = EvilTrapper.killSoundRange;
-        trap.audioSource.PlayOneShot(disable);
-        _ = new LateTask(trap.Destroy, disable.length + 1f, "Destroy KillTrap");
+        SoundEffectsManager.Stop(trap.countdownSource);
+        trap.countdownSource = null;
+        SoundEffectsManager.PlayAtPosition("TrapperDisable", trap.GameObject.transform.position, range: EvilTrapper.killSoundRange, volume: 0.6f);
+        var disableClip = disable;
+        _ = new LateTask(trap.Destroy, (disableClip != null ? disableClip.length : 0f) + 1f, "Destroy KillTrap");
     }
 
     public override void Update()
@@ -222,14 +222,14 @@ public class KillTrap : NetworkCustomObject
             if (distance < EvilTrapper.trapRange)
             {
                 target = PlayerControl.LocalPlayer;
-                if (PlayerControl.LocalPlayer.AmOwner)
+                if (PlayerControl.LocalPlayer.AmOwner && Owner != null)
                 {
                     var writer = StartRPC(CustomRPC.ActivateTrap);
-                    writer.Write(trapper.PlayerId);
+                    writer.Write(Owner.PlayerId);
                     writer.Write(PlayerControl.LocalPlayer.PlayerId);
                     writer.Write(NetworkId);
                     writer.EndRPC();
-                    activateTrap(trapper, PlayerControl.LocalPlayer, NetworkId);
+                    activateTrap(Owner, PlayerControl.LocalPlayer, NetworkId);
                 }
             }
         }
@@ -243,8 +243,8 @@ public class KillTrap : NetworkCustomObject
             {
                 if (trap.target.IsAlive() && PlayerControl.LocalPlayer == trap.target)
                 {
-                    trap.audioSource.Stop();
-                    RpcCustomMurderPlayer(trap.trapper, trap.target, false);
+                    SoundEffectsManager.Stop(trap.countdownSource);
+                    RpcCustomMurderPlayer(trap.Owner, trap.target, false);
                 }
                 else
                 {
@@ -282,15 +282,13 @@ public class KillTrap : NetworkCustomObject
         if (trap == null) return;
         trap.IsKilled = true;
 
-        var audioSource = trap.audioSource;
-        audioSource.Stop();
-
-        audioSource.minDistance = 0.5f;
-        audioSource.maxDistance = EvilTrapper.killSoundRange;
-        audioSource.PlayOneShot(kill);
+        SoundEffectsManager.Stop(trap.countdownSource);
+        trap.countdownSource = null;
+        SoundEffectsManager.PlayAtPosition("TrapperKill", trap.GameObject.transform.position, range: EvilTrapper.killSoundRange, volume: 0.6f);
         CustomMurderPlayer(trapper, target, false);
         EvilTrapper.isTrapKill = true;
-        FastDestroyableSingleton<HudManager>.Instance.StartCoroutine(Effects.Lerp(kill.length + 0.1f, new Action<float>((p) =>
+        var killClip = kill;
+        FastDestroyableSingleton<HudManager>.Instance.StartCoroutine(Effects.Lerp(killClip != null ? killClip.length + 0.1f : 0.1f, new Action<float>((p) =>
         {
             if (p == 1f)
             {

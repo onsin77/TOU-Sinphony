@@ -207,7 +207,7 @@ public static class Imitator
             if (role == RoleId.Trapper)
             {
                 suspendedLegacyTraps = NetworkCustomObject.AllObjects.OfType<Trap>()
-                    .Where(trap => trap != null && trap.trapper != imitator)
+                    .Where(trap => trap != null && trap.Owner != imitator)
                     .Select(trap => (Trap: trap,
                         GameObjectWasActive: trap.GameObject != null && trap.GameObject.activeSelf,
                         ArrowWasActive: trap.ArrowObject != null && trap.ArrowObject.activeSelf))
@@ -393,7 +393,7 @@ public static class Imitator
                 foreach (var (trap, gameObjectWasActive, arrowWasActive) in suspendedLegacyTraps ?? new List<(Trap, bool, bool)>())
                 {
                     if (trap == null) continue;
-                    if (originalHolderInvalidated && trap.trapper == originalHolder)
+                    if (originalHolderInvalidated && trap.Owner == originalHolder)
                     {
                         trap.Destroy();
                         continue;
@@ -524,7 +524,8 @@ public static class Imitator
                     Veteran.alertActive = false;
                     break;
                 case RoleId.Trapper:
-                    Trap.ClearAllTraps(imitator, true);
+                    foreach (var trap in Trap.AllObjects.OfType<Trap>().Where(t => t.Owner == imitator).ToArray())
+                        trap?.Destroy();
                     break;
                 case RoleId.Redemptor:
                     if (Redemptor.arrow?.arrow != null) UObject.Destroy(Redemptor.arrow.arrow);

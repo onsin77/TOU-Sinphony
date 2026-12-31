@@ -46,15 +46,16 @@ public class Aftermath
         {
             var pos = PlayerControl.LocalPlayer.transform.position;
 
-            terroristButton.HasEffect = !Terrorist.selfExplosion;
-
             var writer = StartRPC(CustomRPC.PlaceBomb);
             writer.Write(PlayerControl.LocalPlayer.PlayerId);
             writer.Write(pos);
             writer.EndRPC();
             placeBomb(PlayerControl.LocalPlayer, pos);
 
-            terroristButton.Timer = terroristButton.MaxTimer;
+            if (Terrorist.selfExplosion)
+                terroristButton.Timer = terroristButton.MaxTimer;
+            else
+                terroristButton.TriggerEffect(Terrorist.destructionTime + Terrorist.bombActiveAfter);
         }
         else if (Glitch.Player == killer)
         {
@@ -64,33 +65,13 @@ public class Aftermath
             writer.EndRPC();
             GlitchMimic(player.PlayerId, true);
             Glitch.sampledTarget = null;
-            glitchMimicButton.IsEffectActive = true;
-            glitchMimicButton.EffectDuration = Glitch.duration;
-            SoundEffectsManager.play("morphlingMorph");
+            glitchMimicButton.TriggerEffect(Glitch.duration);
+            SoundEffectsManager.Play("morphlingMorph");
         }
         else if (Butcher.butcher == killer)
         {
             if (Butcher.dissectedId == byte.MaxValue) return;
-            var list = new List<Vector3>();
-            list.AddRange(MapData.MapSpawnPosition(false));
-            list.AddRange(MapData.FindVentSpawnPositions(false));
-            list.Shuffle();
-
-            for (var i = 0; i < Butcher.dissectedBodyCount; i++)
-            {
-                var pos = list.RandomTake();
-                var writer = StartRPC(CustomRPC.CreateDeadBody);
-                writer.Write(Butcher.dissectedId);
-                writer.Write(pos);
-                writer.Write(i);
-                writer.EndRPC();
-                CreateDeadBody(Butcher.dissectedId, pos, i);
-                list.Remove(pos);
-            }
-
-            Butcher.dissectedId = byte.MaxValue;
-            Butcher.canDissection = false;
-            SoundEffectsManager.play("cleanerClean");
+            Butcher.DissectionBody(Butcher.dissectedId);
         }
         else if (Witch.witch == killer)
         {
@@ -100,7 +81,7 @@ public class Aftermath
             writer.Write(target.PlayerId);
             writer.EndRPC();
             setFutureSpelled(target.PlayerId);
-            SoundEffectsManager.play("witchSpell");
+            SoundEffectsManager.Play("witchSpell");
             witchSpellButton.Timer = witchSpellButton.MaxTimer;
         }/*
         else if (Warlock.warlock == killer)
@@ -115,12 +96,12 @@ public class Aftermath
             Buffer.BlockCopy(BitConverter.GetBytes(pos.x), 0, buff, 0 * sizeof(float), sizeof(float));
             Buffer.BlockCopy(BitConverter.GetBytes(pos.y), 0, buff, 1 * sizeof(float), sizeof(float));
             var id = getAvailableId();
-            writer.Write(id);
             writer.Write(killer.PlayerId);
+            writer.Write(id);
             writer.WriteBytesAndSize(buff);
             writer.Write(0.01f);
             writer.EndRPC();
-            Mine(id, buff, 0.01f);
+            Mine(killer.PlayerId, id, buff, 0.01f);
             minerMineButton.Timer = minerMineButton.MaxTimer;
         }
         else if (Yoyo.yoyo == killer)
@@ -134,10 +115,9 @@ public class Aftermath
                 writer.Write(pos);
                 writer.EndRPC();
                 yoyoMarkLocation(pos);
-                SoundEffectsManager.play("tricksterPlaceBox");
+                SoundEffectsManager.Play("tricksterPlaceBox");
                 yoyoButton.Sprite = Yoyo.blinkButtonSprite;
                 yoyoButton.Timer = 10f;
-                yoyoButton.HasEffect = false;
                 yoyoButton.buttonText = "BlinkText".Translate();
             }
             else
@@ -155,11 +135,9 @@ public class Aftermath
                 writer.Write(pos);
                 writer.EndRPC();
                 yoyoBlink(true, pos);
-                yoyoButton.EffectDuration = Yoyo.blinkDuration;
-                yoyoButton.Timer = 10f;
-                yoyoButton.HasEffect = true;
+                yoyoButton.TriggerEffect(Yoyo.blinkDuration);
                 yoyoButton.buttonText = "ReturningText".Translate();
-                SoundEffectsManager.play("morphlingMorph");
+                SoundEffectsManager.Play("morphlingMorph");
             }
         }
         else if (EvilTrapper.evilTrapper == killer)
@@ -178,7 +156,7 @@ public class Aftermath
                 writer.Write(pos);
                 writer.EndRPC();
                 placeJackInTheBox(Trickster.trickster, pos);
-                SoundEffectsManager.play("tricksterPlaceBox");
+                SoundEffectsManager.Play("tricksterPlaceBox");
                 placeJackInTheBoxButton.Timer = placeJackInTheBoxButton.MaxTimer;
             }
             else
@@ -186,7 +164,7 @@ public class Aftermath
                 var writer = StartRPC(CustomRPC.LightsOut);
                 writer.EndRPC();
                 lightsOut();
-                SoundEffectsManager.play("lighterLight");
+                SoundEffectsManager.Play("lighterLight");
                 lightsOutButton.Timer = lightsOutButton.MaxTimer;
             }
         }
@@ -216,7 +194,7 @@ public class Aftermath
             writer.Write(Cleaner.cleaner.PlayerId);
             writer.EndRPC();
             cleanBody(db.ParentId, Cleaner.cleaner.PlayerId);
-            SoundEffectsManager.play("cleanerClean");
+            SoundEffectsManager.Play("cleanerClean");
             cleanerCleanButton.Timer = cleanerCleanButton.MaxTimer;
         }
         else if (Eraser.eraser == killer)
@@ -227,7 +205,7 @@ public class Aftermath
             writer.Write(target.PlayerId);
             writer.EndRPC();
             setFutureErased(target.PlayerId);
-            SoundEffectsManager.play("eraserErase");
+            SoundEffectsManager.Play("eraserErase");
             eraserButton.Timer = eraserButton.MaxTimer;
         }
         else if (Camouflager.camouflager == killer)
@@ -236,7 +214,7 @@ public class Aftermath
             writer.Write(1);
             writer.EndRPC();
             camouflagerCamouflage(1);
-            SoundEffectsManager.play("morphlingMorph");
+            SoundEffectsManager.Play("morphlingMorph");
             camouflagerButton.Timer = camouflagerButton.MaxTimer;
         }
         else if (Grenadier.Player == killer)

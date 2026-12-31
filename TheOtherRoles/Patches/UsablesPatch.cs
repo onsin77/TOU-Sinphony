@@ -1,4 +1,5 @@
 using PowerTools;
+using TheOtherRoles.Attributes;
 using static TheOtherRoles.Options.ModOption;
 
 namespace TheOtherRoles.Patches;
@@ -111,9 +112,26 @@ public static class JesterEnterVent
 [HarmonyPatch(typeof(ShipStatus), nameof(ShipStatus.UpdateSystem), [typeof(SystemTypes), typeof(PlayerControl), typeof(byte)])]
 internal class UpdateSystemPatch
 {
+    private static bool wasSabotageActive;
+
+    [OnGameStart, OnGameEnd]
+    public static void ResetSabotageTracking() => wasSabotageActive = false;
+
     public static bool Prefix(ShipStatus __instance)
     {
         return !disableSabotage;
+    }
+
+    public static void Postfix(ShipStatus __instance, PlayerControl player)
+    {
+        if (disableSabotage || AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
+        bool isActive;
+        try { isActive = __instance.Systems[SystemTypes.Sabotage].CastFast<SabotageSystemType>().AnyActive; }
+        catch { isActive = false; }
+
+        if (isActive && !wasSabotageActive)
+            GameDataManager.RecordEvent("SabotageStart", player?.PlayerId);
+        wasSabotageActive = isActive;
     }
 }
 
@@ -146,7 +164,7 @@ public static class VentUsePatch
             writer.Write(isEnter ? byte.MaxValue : (byte)0);
             writer.EndRPC();
             RPCProcedure.useUncheckedVent(__instance.Id, PlayerControl.LocalPlayer.PlayerId, isEnter);
-            SoundEffectsManager.play("tricksterUseBoxVent");
+            SoundEffectsManager.Play("tricksterUseBoxVent");
             return false;
         }
 
@@ -325,6 +343,8 @@ internal class ReportButtonDoClickPatch
 {
     public static bool Prefix(ReportButton __instance)
     {
+        if (Glitch.IsHacked(PlayerControl.LocalPlayer)) return false;
+
         if (__instance.isActiveAndEnabled && Sheriff.handcuffedPlayers.Contains(PlayerControl.LocalPlayer.PlayerId) &&
             __instance.graphic.color == Palette.EnabledColor) Sheriff.setHandcuffedKnows();
         return !Sheriff.handcuffedKnows.ContainsKey(PlayerControl.LocalPlayer.PlayerId);
@@ -770,8 +790,7 @@ internal class SurveillanceMinigamePatch
             // only update when something changed!
             foreach (PlayerControl pc in PlayerControl.AllPlayerControls)
             {
-                if (pc == Ninja.ninja && Ninja.invisibleTimer > 0f) continue;
-                pc.setLook("", 11, "", "", "", "", false);
+                pc.AddColorOutfit(OutfitSource.NightVision, OutfitPriority.NightVision, 11, enforceNightVisionUpdate: false);
             }
 
             foreach (var overlayObject in nightVisionOverlays) overlayObject.SetActive(true);
@@ -801,25 +820,7 @@ internal class SurveillanceMinigamePatch
             nightVisionIsActive = false;
             foreach (PlayerControl pc in PlayerControl.AllPlayerControls)
             {
-                if (Camouflager.camouflageTimer > 0)
-                {
-                    pc.setLook("", 6, "", "", "", "", false);
-                }
-                else if (pc == Glitch.Player && Glitch.morphTimer > 0)
-                {
-                    var target = Glitch.morphTarget;
-                    Glitch.Player.setLook(target.Data.PlayerName, target.Data.DefaultOutfit.ColorId,
-                        target.Data.DefaultOutfit.HatId, target.Data.DefaultOutfit.VisorId,
-                        target.Data.DefaultOutfit.SkinId, target.Data.DefaultOutfit.PetId, false);
-                }
-                else if (pc == Ninja.ninja && Ninja.invisibleTimer > 0f)
-                {
-                    continue;
-                }
-                else
-                {
-                    pc.setDefaultLook(false);
-                }
+                pc.RemoveOutfit(OutfitSource.NightVision);
 
                 // Dead Bodies
                 foreach (var deadBody in UObject.FindObjectsOfType<DeadBody>())
@@ -836,7 +837,7 @@ internal class SurveillanceMinigamePatch
     public static void enforceNightVision(PlayerControl player)
     {
         if (isLightsOut && nightVisionOverlays != null && nightVisionIsActive)
-            player.setLook("", 11, "", "", "", "", false);
+            player.AddColorOutfit(OutfitSource.NightVision, OutfitPriority.NightVision, 11, enforceNightVisionUpdate: false);
     }
 
     [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.SetPlayerMaterialColors))]

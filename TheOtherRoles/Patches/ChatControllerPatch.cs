@@ -147,6 +147,11 @@ public static class ChatControllerPatch
     {
         private static bool Prefix(ChatController __instance)
         {
+            if (MeetingHudPatch.IsLocalPlayerBlackmailed())
+            {
+                __instance.freeChatField.textArea.Clear();
+                return false;
+            }
             var text = __instance.freeChatField.textArea.text;
             var handled = false;
             if (text.Length > 1 && text[0] == '/' && text[1] == '/')
@@ -372,6 +377,7 @@ public static class ChatControllerPatch
         private static bool Prefix(ChatController __instance, [HarmonyArgument(0)] PlayerControl sourcePlayer, [HarmonyArgument(1)] string chatText, ref bool __state)
         {
             var local = PlayerControl.LocalPlayer;
+            if (MeetingHudPatch.IsLocalPlayerBlackmailed() && sourcePlayer == local) return false;
             if (sourcePlayer == local) return true;
 
             var flag = MeetingHud.Instance
@@ -383,7 +389,7 @@ public static class ChatControllerPatch
 
             __state = flag;
 
-            if (__instance != FastDestroyableSingleton<HudManager>.Instance.Chat)
+            if (!DestroyableSingleton<HudManager>.InstanceExists || __instance != HudManager.Instance.Chat)
                 return true;
             if (sourcePlayer == Blackmailer.blackmailed && Blackmailer.Player.IsAlive() && Blackmailer.blackmailed.IsAlive())
             { __state = false; return false; }

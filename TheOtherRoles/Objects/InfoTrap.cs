@@ -10,7 +10,7 @@ public sealed class InfoTrap : NetworkCustomObject
     {
         Register<InfoTrap>((pos, payload) =>
         {
-            var owner = PlayerById(payload[0]);
+            var owner = OwnerFrom(payload);
             if (owner == null) return null;
             TrapperPlus.NotifyTrapPlaced(owner.PlayerId);
             return new InfoTrap(owner, pos);
@@ -24,13 +24,11 @@ public sealed class InfoTrap : NetworkCustomObject
     private LineRenderer rangeRenderer;
     private Material rangeMaterial;
 
-    public PlayerControl Owner { get; }
     public byte OwnerId { get; }
     public float Radius { get; }
 
-    public InfoTrap(PlayerControl owner, Vector3 position) : base()
+    public InfoTrap(PlayerControl owner, Vector3 position) : base(owner)
     {
-        Owner = owner;
         OwnerId = owner.PlayerId;
 
         var ship = ShipStatus.Instance;

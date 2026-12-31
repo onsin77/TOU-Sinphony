@@ -501,6 +501,12 @@ public static class RoleHelpers
         set => field = !PlayerControl.LocalPlayer.IsAlive() && PlayerControl.LocalPlayer != Specter.Player && Specter.Player.GetPartner() != PlayerControl.LocalPlayer && value;
     }
 
+    public static PlayerControl SetTarget(IEnumerable<PlayerControl> ignoreList = null, bool onlyCrewmates = false,
+        bool inVented = false, float distances = 0f, IEnumerable<PlayerControl> targetPlayers = null, PlayerControl sourcePlayer = null)
+    {
+        return PlayerControlFixedUpdatePatch.SetTarget(onlyCrewmates, inVented, ignoreList, sourcePlayer, targetPlayers, distances);
+    }
+
     public static PlayerControl ImpostorSetTarget()
     {
         List<PlayerControl> untargetablePlayers = [];
@@ -544,7 +550,6 @@ public static class RoleHelpers
         KillAnimationCoPerformKillPatch.hideNextAnimation = !showAnimation;
         killer.MurderPlayer(target, MurderResultFlags.Succeeded);
         PlayerData.SetDeathReason(target, deathReason, killer);
-        GameDataManager.RecordEvent("CustomMurderPlayer", killer?.PlayerId, target?.PlayerId, deathReason);
 
         if (target == Imitator.Player && Imitator.IsActive)
         {
@@ -587,6 +592,12 @@ public static class RoleHelpers
         return false;
     }
 
+    public static void RecordSoloWinTriggered(PlayerControl player, RoleId roleId)
+    {
+        if (player != null && AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost)
+            GameDataManager.RecordEvent("SoloWinTriggered", player.PlayerId, null, (int)roleId);
+    }
+
     public static bool AllCrewDead()
     {
         foreach (var player in PlayerControl.AllPlayerControls)
@@ -597,15 +608,34 @@ public static class RoleHelpers
         return true;
     }
 
+    public static float GetModifiedKillCooldown(float baseTime)
+    {
+        float multiplier = 1f;
+        float reduction = 0f;
+        if (Mini.mini != null && PlayerControl.LocalPlayer == Mini.mini)
+            multiplier = Mini.isGrownUp ? 0.66f : 2f;
+        if (LastImpostor.lastImpostor != null && PlayerControl.LocalPlayer == LastImpostor.lastImpostor)
+            reduction = LastImpostor.deduce;
+        return Mathf.Max(0f, (baseTime - reduction) * multiplier);
+    }
+
     public static bool CheckMurderPlayer(PlayerControl killer, PlayerControl target)
     {
         if (killer == null || target == null) return false;
         if (killer == target) return true;
         if (IsHideNSeek) return true;
         // Block impostor not fully grown mini kill
-        if (Mini.mini != null && target == Mini.mini && !Mini.isGrownUp) return false;
+        if (Mini.mini != null && target == Mini.mini && !Mini.isGrownUp)
+        {
+            RecordMurderBlockedLocal(killer, target, RoleId.Mini);
+            return false;
+        }
 
-        if (CheckUseAbility(killer, target)) return false;
+        if (CheckUseAbility(killer, target))
+        {
+            RecordMurderBlockedLocal(killer, target, RoleId.Veteran);
+            return false;
+        }
 
         // Handle first kill attempt
         if (ModOption.shieldFirstKill && ModOption.firstKillPlayer == target)
@@ -614,11 +644,13 @@ public static class RoleHelpers
         if (Pursuer.blankedList.Any(x => x == killer.PlayerId))
         {
             var writer = StartRPC(CustomRPC.SetBlanked);
+            writer.Write(byte.MaxValue);
             writer.Write(killer.PlayerId);
             writer.Write(true);
             writer.EndRPC();
-            RPCProcedure.SetBlanked(killer.PlayerId, true);
+            RPCProcedure.SetBlanked(byte.MaxValue, killer.PlayerId, true);
             CustomButton.SetKillTimer();
+            RecordMurderBlockedLocal(killer, target, RoleId.Pursuer);
             return false;
         }
 
@@ -631,8 +663,10 @@ public static class RoleHelpers
             RpcCustomMurderPlayer(killer, BodyGuard.bodyguard, false, true);
 
             var writer3 = StartRPC(CustomRPC.ShowBodyGuardFlash);
+            writer3.Write(killer.PlayerId);
+            writer3.Write(target.PlayerId);
             writer3.EndRPC();
-            RPCProcedure.showBodyGuardFlash();
+            RPCProcedure.showBodyGuardFlash(killer.PlayerId, target.PlayerId);
             return false;
         }
 
@@ -640,8 +674,9 @@ public static class RoleHelpers
         {
             var writer = StartRPC(CustomRPC.ShieldedMurderAttempt);
             writer.Write(killer.PlayerId);
+            writer.Write(target.PlayerId);
             writer.EndRPC();
-            RPCProcedure.shieldedMurderAttempt(killer.PlayerId);
+            RPCProcedure.shieldedMurderAttempt(killer.PlayerId, target.PlayerId);
 
             CustomButton.SetKillTimer();
             target.ShowFailedMurder();
@@ -653,6 +688,7 @@ public static class RoleHelpers
             CustomButton.SetKillTimer();
             target.ShowFailedMurder();
             if (Dreamcatcher.DreamShieldOnce) Dreamcatcher.ShieldUsed = true;
+            RecordMurderBlockedLocal(killer, target, RoleId.Dreamcatcher);
             return false;
         }
 
@@ -660,6 +696,7 @@ public static class RoleHelpers
         {
             CustomButton.SetKillTimer(Survivor.vestResetCooldown);
             target.ShowFailedMurder();
+            RecordMurderBlockedLocal(killer, target, RoleId.Survivor);
             return false;
         }
 
@@ -671,6 +708,7 @@ public static class RoleHelpers
             Cursed.TurnToImpostor(target.PlayerId);
 
             CustomButton.SetKillTimer();
+            RecordMurderBlockedLocal(killer, target, RoleId.Cursed);
             return false;
         }
 
@@ -685,6 +723,13 @@ public static class RoleHelpers
         return true;
     }
 
+    // Record a blocked kill in the authoritative host event log.
+    private static void RecordMurderBlockedLocal(PlayerControl killer, PlayerControl target, RoleId blockerRole)
+    {
+        if (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost)
+            GameDataManager.RecordEvent("MurderBlocked", killer.PlayerId, target.PlayerId, (int)blockerRole);
+    }
+
     public static List<RoleId[]> blockedRolePairings = new();
 
     public static void blockRole()
@@ -693,8 +738,6 @@ public static class RoleHelpers
 
         blockedRolePairings.Add([RoleId.Vampire, RoleId.Warlock, RoleId.Witch]);
         blockedRolePairings.Add([RoleId.Vulture, RoleId.Cleaner, RoleId.Pelican]);
-        blockedRolePairings.Add([RoleId.Ninja, RoleId.Phantom]);
-        blockedRolePairings.Add([RoleId.Gunsmith, RoleId.Berserker, RoleId.BountyHunter, RoleId.WolfLord]);
         blockedRolePairings.Add([RoleId.Mayor, RoleId.Prosecutor]);
         blockedRolePairings.Add([RoleId.Prophet, RoleId.Oracle]);
         blockedRolePairings.Add([RoleId.Medic, RoleId.BodyGuard]);
@@ -715,9 +758,10 @@ public static class RoleHelpers
             blockedRolePairings.Add([RoleId.Jester, RoleId.Undertaker]);
         }
 
-        if (Vampire.canRecruit)
+        foreach (var pick in CustomOption.Options.OfType<RolePickOptionItem>())
         {
-            blockedRolePairings.Add([RoleId.Vampire, RoleId.Mimic]);
+            if (pick.Selected.Count == 0) continue;
+            blockedRolePairings.Add(pick.Selected.ToArray());
         }
     }
 

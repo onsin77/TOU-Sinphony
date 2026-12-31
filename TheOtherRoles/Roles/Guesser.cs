@@ -500,9 +500,11 @@ public static class Guesser
             if (guesserUI != null) guesserUIExitButton.OnClick.Invoke();
 
             var murderAttemptWriter = StartRPC(CustomRPC.ShieldedMurderAttempt);
+            murderAttemptWriter.Write(byte.MaxValue);
+            murderAttemptWriter.Write(byte.MaxValue);
             murderAttemptWriter.EndRPC();
-            RPCProcedure.shieldedMurderAttempt(0);
-            SoundEffectsManager.play("fail");
+            RPCProcedure.shieldedMurderAttempt(byte.MaxValue, byte.MaxValue);
+            SoundEffectsManager.Play("fail");
             seedGuessChat(PlayerControl.LocalPlayer, target, roleId, true, "GuessChat.Shielded");
             return;
         }
@@ -541,7 +543,7 @@ public static class Guesser
                 if (PlayerControl.LocalPlayer == WolfLord.Player && !WolfLord.Revealed) WolfLord.WolfLord_Patch.ClearButton();
                 Coroutines.Start(showFlashCoroutine(Color.red, 1.25f, 0.33f));
                 Specoality.linearfunction--;
-                SoundEffectsManager.play("fail");
+                SoundEffectsManager.Play("fail");
 
                 __instance.playerStates.ForEach(x =>
                 {
@@ -614,6 +616,7 @@ public static class Guesser
         var guessedTarget = PlayerById(guessedTargetId);
         var guesser = PlayerById(killerId);
         if (dyingTarget == null) return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GuesserShoot", killerId, guessedTargetId);
 
         var dyingPartner = Akujo.otherLover(dyingTarget);
 
@@ -641,7 +644,11 @@ public static class Guesser
             if (Doomsayer.doomsayer.IsAlive() && guessedTargetId == dyingTargetId)
             {
                 Doomsayer.killedToWin++;
-                if (Doomsayer.killedToWin >= Doomsayer.killToWin) Doomsayer.triggerDoomsayerrWin = true;
+                if (Doomsayer.killedToWin >= Doomsayer.killToWin && !Doomsayer.triggerDoomsayerrWin)
+                {
+                    Doomsayer.triggerDoomsayerrWin = true;
+                    RecordSoloWinTriggered(Doomsayer.doomsayer, RoleId.Doomsayer);
+                }
                 if (guesserUI != null) guesserUIExitButton.OnClick.Invoke();
             }
             else
@@ -794,7 +801,6 @@ public static class Guesser
             }
 
             msg += $"\n{text.Translate()}";
-            GameDataManager.RecordEvent("GuesserShoot", guesser.PlayerId, guessedTarget.PlayerId, (RoleId)guessedRoleId);
 
             if (FastDestroyableSingleton<HudManager>.Instance)
             {

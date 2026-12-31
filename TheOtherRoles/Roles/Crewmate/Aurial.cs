@@ -364,6 +364,7 @@ public static class Aurial
 
     private static bool IsInvisible(PlayerControl target)
     {
+        if (target.IsInvisible()) return true;
         if (target == Ninja.ninja && Ninja.isInvisable) return true;
         if (target == Phantom.Player && Phantom.isInvisable) return true;
         // isInvisable 前置短路，避免无豺狼时也每帧构造 LINQ 闭包
@@ -387,11 +388,8 @@ public static class Aurial
             target.setLook("", 6, "", "", "", "", false);
         else if (SurveillanceMinigamePatch.nightVisionIsActive)
             target.setLook("", 11, "", "", "", "", false);
-        else if (target == Glitch.Player && Glitch.morphTimer > 0f && Glitch.morphTarget?.Data != null)
-        {
-            var outfit = Glitch.morphTarget.Data.DefaultOutfit;
-            target.setLook(Glitch.morphTarget.Data.PlayerName, outfit.ColorId, outfit.HatId, outfit.VisorId, outfit.SkinId, outfit.PetId, false);
-        }
+        else if (target.GetCurrentOutfit() is { } outfit)
+            target.setLook(outfit.PlayerName, outfit.ColorId, outfit.HatId, outfit.VisorId, outfit.SkinId, outfit.PetId, false);
         else
             target.setDefaultLook(false);
 

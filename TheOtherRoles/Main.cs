@@ -7,7 +7,7 @@ using TheOtherRoles.Patches;
 
 namespace TheOtherRoles;
 
-[BepInAutoPlugin("TheOtherUs.Options.v3")]
+[BepInAutoPlugin("com.mxyx.theotherus")]
 [BepInDependency(SubmergedCompatibility.SUBMERGED_GUID, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInProcess("Among Us.exe")]
 [ReactorModFlags(ModFlags.RequireOnAllClients)]
@@ -76,6 +76,7 @@ public partial class TheOtherRolesPlugin : BasePlugin
         CrowdedPlayer.Start();
         CustomColors.Load();
         CustomOptionHolder.Load();
+        Modules.UI.Help.HelpScreen.Initialize();
         if (ModConfig.ToggleCursor.Value) enableCursor(true);
 
         SubmergedCompatibility.Initialize();

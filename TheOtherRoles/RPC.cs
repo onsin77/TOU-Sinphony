@@ -1,6 +1,7 @@
 #nullable enable
 using AmongUs.GameOptions;
 using PowerTools;
+using System.IO;
 using TheOtherRoles.Attributes;
 using TheOtherRoles.Mode;
 using TheOtherRoles.Objects;
@@ -37,7 +38,6 @@ public enum CustomRPC : byte
 
     // Role functionality
     SetFutureErased = 110,
-    SetFutureReveal,
     SetFutureShifted,
     FixLights,
     FixingSabotage,
@@ -46,7 +46,7 @@ public enum CustomRPC : byte
     ExecutionerSetTarget,
     ExecutionerPromotesRole,
     LawyerPromotesToPursuer,
-    SetFutureShielded,
+    MedicSetShieldedReserved, // 编号 119 保留，防止后续 CustomRPC 数值移位
     SetFutureSpelled,
     CleanBody,
     CreateDeadBody,
@@ -55,9 +55,8 @@ public enum CustomRPC : byte
     AkujoSuicide,
     AkujoSetUnifiedVote,
     Mine,
-    ShowIndomitableFlash,
     UndertakerDragAction,
-    MedicSetShielded,
+    MedicSetShielded = 129,
     ShowBodyGuardFlash,
     ShieldedMurderAttempt,
     CursedTurn,
@@ -66,6 +65,7 @@ public enum CustomRPC : byte
     ShifterShift,
     SwapperSwap,
     GlitchMimic,
+    GlitchHack,
     CamouflagerCamouflage,
     NoCheckStartMeeting,
     ProphetExamine,
@@ -103,7 +103,6 @@ public enum CustomRPC : byte
     UseVitalsTime,
     SetBlanked,
     SetFirstKill,
-    SetInvisibleGen,
     SetSwoop,
     SetJackalSwoop,
     JackalCanSwooper,
@@ -171,7 +170,7 @@ public enum CustomRPC : byte
     RecordEvent,
 
     NetworkObjectSpawn,
-    NetworkObjectDespawn,
+    ShareRolePicks,
 
     // 新职业：效颦者 / 陷阱师 / 灵光师 / 卡提希娅
     SetImitatorTarget,
@@ -220,6 +219,7 @@ public static class RPCProcedure
     {
         clearAndReloadModOptions();
         clearAndReloadRoles();
+        PlayerOutfitManager.ClearAllOutfits();
         MapData.Clear();
         GhostRole.ClearAndReload();
         toggleZoom(true);
@@ -237,14 +237,38 @@ public static class RPCProcedure
             for (var i = 0; i < numberOfOptions; i++)
             {
                 var optionId = reader.ReadPackedUInt32();
-                var selection = reader.ReadPackedUInt32();
-                var option = CustomOption.Options.First(option => option.Id == (int)optionId);
-                option.updateSelection((int)selection);
+                var option = CustomOption.Options.FirstOrDefault(o => o.Id == (int)optionId);
+                if (option == null)
+                    throw new InvalidDataException($"未知选项 ID {optionId}");
+                CustomOption.ReadOptionValuePayload(reader, option);
             }
         }
         catch (Exception e)
         {
             Error("Error while deserializing options: " + e.Message);
+        }
+    }
+
+    public static void HandleShareRolePicksObsolete(byte numberOfPicks, MessageReader reader)
+    {
+        try
+        {
+            var isHost = PlayerControl.LocalPlayer != null && AmongUsClient.Instance?.AmHost == true;
+            for (var i = 0; i < numberOfPicks; i++)
+            {
+                var optionId = reader.ReadUInt16();
+                var count = reader.ReadByte();
+                var roles = new List<RoleId>(count);
+                for (var j = 0; j < count; j++) roles.Add((RoleId)reader.ReadByte());
+                if (isHost) continue; // host keeps its own picks; this packet is only for clients
+                var option = CustomOption.Options.OfType<RolePickOptionItem>().FirstOrDefault(o => o.Id == optionId);
+                if (option == null) continue;
+                option.ApplyFromHost(roles);
+            }
+        }
+        catch (Exception e)
+        {
+            Error("Error while deserializing role picks: " + e.Message);
         }
     }
 
@@ -265,15 +289,19 @@ public static class RPCProcedure
     public static void setRole(byte playerId, byte roleId)
     {
         var player = PlayerById(playerId);
-        if (player != null)
-        {
-            var previousRole = PlayerData.GetPlayerData(player)?.MainRole ?? RoleId.DefaultRole;
-            if (Imitator.IsActiveFor(playerId) || (previousRole != RoleId.DefaultRole && previousRole != (RoleId)roleId))
-                Imitator.NotifyPlayerStateChanged(playerId);
-            Imitator.NotifyRoleAssigned((RoleId)roleId, playerId);
-            if ((RoleId)roleId == RoleId.Imitator && Imitator.HasAnyActiveSession)
-                Imitator.EndAll(false);
-        }
+        if (player == null) return;
+
+        var data = PlayerData.GetPlayerData(player);
+        var previousRole = data?.MainRole ?? RoleId.DefaultRole;
+        var roleChanged = data == null || previousRole != (RoleId)roleId;
+        if (roleChanged) player.ResetInvisibility();
+
+        if (Imitator.IsActiveFor(playerId) || (previousRole != RoleId.DefaultRole && previousRole != (RoleId)roleId))
+            Imitator.NotifyPlayerStateChanged(playerId);
+        Imitator.NotifyRoleAssigned((RoleId)roleId, playerId);
+        if ((RoleId)roleId == RoleId.Imitator && Imitator.HasAnyActiveSession)
+            Imitator.EndAll(false);
+
         switch ((RoleId)roleId)
         {
             case RoleId.DefaultRole:
@@ -551,8 +579,6 @@ public static class RPCProcedure
             player.SetRoleType(RoleTypes.Impostor);
         else
             player.SetRoleType(RoleTypes.Crewmate);
-
-        var data = PlayerData.GetPlayerData(player);
 
         if (data != null)
         {
@@ -1155,6 +1181,7 @@ public static class RPCProcedure
     {
         if (!AmongUsClient.Instance.AmHost) return;
         FixingSabotage(taskType);
+        GameDataManager.RecordEvent("SabotageFixed", Engineer.engineer?.PlayerId);
     }
 
     public static void FixSubmergedOxygen()
@@ -1162,13 +1189,9 @@ public static class RPCProcedure
         SubmergedCompatibility.RepairOxygen();
     }
 
-    public static void showIndomitableFlash()
-    {
-        if (Indomitable.indomitable == PlayerControl.LocalPlayer) showFlash(Indomitable.color);
-    }
-
     public static void cleanBody(byte playerId, byte cleaningPlayerId)
     {
+        var isVultureClean = cleaningPlayerId == Vulture.vulture?.PlayerId;
         if (Alchemyst.futureDeadBodies != null)
         {
             var deadBody = Alchemyst.futureDeadBodies.Find(x => x.Item1.Player.PlayerId == playerId)?.Item1;
@@ -1176,6 +1199,13 @@ public static class RPCProcedure
         }
 
         DeadBody[] array = UObject.FindObjectsOfType<DeadBody>();
+        if (AmongUsClient.Instance.AmHost && array.Any(x => GameData.Instance.GetPlayerById(x.ParentId)?.PlayerId == playerId))
+        {
+            if (isVultureClean)
+                GameDataManager.RecordEvent("VultureClean", cleaningPlayerId, playerId);
+            else
+                GameDataManager.RecordEvent("CleanerClean", cleaningPlayerId, playerId);
+        }
         for (var i = 0; i < array.Length; i++)
         {
             if (GameData.Instance.GetPlayerById(array[i].ParentId).PlayerId == playerId)
@@ -1187,7 +1217,11 @@ public static class RPCProcedure
         if (Vulture.vulture != null && cleaningPlayerId == Vulture.vulture.PlayerId)
         {
             Vulture.eatenBodies++;
-            if (Vulture.eatenBodies == Vulture.vultureNumberToWin) Vulture.triggerVultureWin = true;
+            if (Vulture.eatenBodies == Vulture.vultureNumberToWin && !Vulture.triggerVultureWin)
+            {
+                Vulture.triggerVultureWin = true;
+                RecordSoloWinTriggered(Vulture.vulture, RoleId.Vulture);
+            }
         }
         if (SoulSight.Player != null && SoulSight.Player.PlayerId == playerId && SoulSight.Reviveing)
         {
@@ -1198,6 +1232,8 @@ public static class RPCProcedure
 
     public static void CreateDeadBody(byte targetId, Vector3 pos, int id)
     {
+        if (id == 0 && AmongUsClient.Instance.AmHost && Butcher.butcher != null)
+            GameDataManager.RecordEvent("ButcherDissect", Butcher.butcher.PlayerId, targetId);
         var target = PlayerById(targetId);
         if (target == null) return;
         var deadBody = UObject.Instantiate(GameManager.Instance.DeadBodyPrefab);
@@ -1227,6 +1263,7 @@ public static class RPCProcedure
         var target = PlayerById(targetId);
         if (target == null) return;
         setModifier(target.PlayerId, (byte)RoleId.LastImpostor);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("LastImpostorPromoted", targetId);
     }
 
     public static void veteranAlert(PlayerControl owner, uint imitationGeneration)
@@ -1234,6 +1271,7 @@ public static class RPCProcedure
         if (owner == null) return;
         var borrowedAlert = imitationGeneration != 0;
         Veteran.alertActive = true;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("VeteranAlert", owner.PlayerId);
         FastDestroyableSingleton<HudManager>.Instance.StartCoroutine(Effects.Lerp(Veteran.alertDuration,
             new Action<float>(p =>
             {
@@ -1251,15 +1289,29 @@ public static class RPCProcedure
         }, time);
     }
 
-    public static void medicSetShielded(byte shieldedId)
+    // mode: 0 = 立即生效, 1 = 延迟到会议后生效, 2 = 会议后触发生效
+    public static void medicSetShielded(byte shieldedId, byte mode)
     {
+        var target = PlayerById(shieldedId);
         Medic.usedShield = true;
-        Medic.shielded = PlayerById(shieldedId);
-        Medic.futureShielded = null;
+        if (mode == 1)
+        {
+            Medic.futureShielded = target;
+        }
+        else
+        {
+            Medic.shielded = target;
+            Medic.futureShielded = null;
+        }
+
+        if (mode != 2 && target != null && AmongUsClient.Instance.AmHost)
+            GameDataManager.RecordEvent("MedicShield", Medic.medic?.PlayerId, target.PlayerId, mode == 1);
     }
 
-    public static void shieldedMurderAttempt(byte blank)
+    public static void shieldedMurderAttempt(byte attackerId, byte victimId)
     {
+        if (attackerId != byte.MaxValue && victimId != byte.MaxValue && AmongUsClient.Instance.AmHost)
+            GameDataManager.RecordEvent("MurderBlocked", attackerId, victimId, (int)RoleId.Medic);
         if (Medic.shielded == null || Medic.medic == null) return;
 
         var isShieldedAndShow = Medic.shielded == PlayerControl.LocalPlayer && Medic.showAttemptToShielded;
@@ -1299,6 +1351,7 @@ public static class RPCProcedure
             Message($"Target Is Neutral: {Shifter.NotShift(target)}", "Shifter");
             player.Exiled();
             PlayerData.SetDeathReason(player, CustomDeathReason.Shift, target);
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ShifterFail", player.PlayerId, target.PlayerId);
             if (player == Lawyer.target && AmongUsClient.Instance.AmHost && Lawyer.lawyer != null)
             {
                 var writer = StartRPC(CustomRPC.LawyerPromotesToPursuer);
@@ -1317,6 +1370,7 @@ public static class RPCProcedure
         else
         {
             Shifter.shiftRole(player, target);
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ShifterShift", player.PlayerId, target.PlayerId);
 
             // Set cooldowns to max for both players
             if (PlayerControl.LocalPlayer == player || PlayerControl.LocalPlayer == target)
@@ -1330,6 +1384,7 @@ public static class RPCProcedure
         {
             Swapper.playerId1 = playerId1;
             Swapper.playerId2 = playerId2;
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("VoteSwap", playerId1, playerId2);
         }
     }
 
@@ -1343,6 +1398,7 @@ public static class RPCProcedure
 
         var closestPlayers = GetClosestPlayers(Grenadier.Player.GetTruePosition(), Grenadier.radius, true);
         Grenadier.controls = closestPlayers;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GrenadierFlash", Grenadier.Player?.PlayerId, null, closestPlayers.Count, Grenadier.radius);
         foreach (var player in closestPlayers)
         {
             if (PlayerControl.LocalPlayer.PlayerId == player.PlayerId)
@@ -1359,23 +1415,31 @@ public static class RPCProcedure
         }
     }
 
+    public static void GlitchHack(byte targetId)
+    {
+        var target = PlayerById(targetId);
+        if (target == null || Glitch.Player == null) return;
+
+        Glitch.hackedTarget = target;
+        Glitch.hackTimer = Glitch.HackDuration;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GlitchHack", Glitch.Player.PlayerId, targetId);
+    }
+
     public static void GlitchMimic(byte playerId, bool mimic)
     {
         var target = PlayerById(playerId);
+        if (Glitch.Player == null || target == null) return;
         if (mimic)
         {
-            if (Glitch.Player == null || target == null) return;
-
             Glitch.morphTimer = Glitch.duration;
             Glitch.morphTarget = target;
-            if (Camouflager.camouflageTimer <= 0f)
-                Glitch.Player.setLook(target.Data.PlayerName, target.Data.DefaultOutfit.ColorId,
-                    target.Data.DefaultOutfit.HatId, target.Data.DefaultOutfit.VisorId, target.Data.DefaultOutfit.SkinId,
-                    target.Data.DefaultOutfit.PetId);
+            Glitch.Player.AddOutfit(OutfitSource.Morph, OutfitPriority.Morph, target.Data.DefaultOutfit);
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GlitchMorph", Glitch.Player.PlayerId, playerId);
         }
         else
         {
             Glitch.sampledTarget = target;
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GlitchSample", Glitch.Player.PlayerId, playerId);
         }
     }
 
@@ -1384,14 +1448,25 @@ public static class RPCProcedure
         if (isActiveCamoComms && setTimer != 2) return;
         if (isCamoComms) Camouflager.camoComms = true;
         if (Camouflager.camouflager == null && !Camouflager.camoComms) return;
-        if (setTimer == 1) Camouflager.camouflageTimer = Camouflager.duration;
+        if (setTimer == 1)
+        {
+            Camouflager.activeCasterId = Camouflager.camouflager?.PlayerId;
+            Camouflager.camouflageTimer = Camouflager.duration;
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("CamouflageStart", Camouflager.activeCasterId, null, Camouflager.duration);
+        }
+        else if (setTimer == 0)
+        {
+            if (AmongUsClient.Instance.AmHost && Camouflager.camouflageTimer > 0f)
+                GameDataManager.RecordEvent("CamouflageEnd", Camouflager.activeCasterId ?? Camouflager.camouflager?.PlayerId, null, (float)setTimer);
+        }
         if (MushroomSabotageActive) return; // Dont overwrite the fungle "camo"
         foreach (PlayerControl player in PlayerControl.AllPlayerControls)
-            player.setLook("", 6, "", "", "", "");
+            player.AddColorOutfit(OutfitSource.Camouflage, OutfitPriority.Camouflage, 6);
     }
 
     public static void vampireSetBitten(byte targetId = byte.MaxValue)
     {
+        if (AmongUsClient.Instance.AmHost && targetId != byte.MaxValue) GameDataManager.RecordEvent("VampireBitten", Vampire.vampire?.PlayerId, targetId);
         if (targetId == byte.MaxValue)
         {
             Vampire.bitten = null;
@@ -1403,11 +1478,17 @@ public static class RPCProcedure
 
     public static void partTimerSet(byte targetId)
     {
-        if (targetId == byte.MaxValue) PartTimer.target = null;
+        if (targetId == byte.MaxValue)
+        {
+            PartTimer.target = null;
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PartTimerSet", PartTimer.partTimer?.PlayerId, null);
+            return;
+        }
         PlayerControl? target = PlayerById(targetId);
         if (target == null) return;
         PartTimer.target = target;
         PartTimer.deathTurn = PartTimer.DeathDefaultTurn;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PartTimerSet", PartTimer.partTimer?.PlayerId, target.PlayerId);
     }
 
     public static void prophetExamine(byte targetId)
@@ -1418,32 +1499,38 @@ public static class RPCProcedure
         Prophet.examined.Add(target, Prophet.IsRed(target));
         Prophet.examinesLeft--;
         if ((Prophet.examineNum - Prophet.examinesLeft >= Prophet.examinesToBeRevealed) && Prophet.revealProphet) Prophet.isRevealed = true;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ProphetExamine", Prophet.prophet?.PlayerId, targetId, Prophet.isRevealed);
     }
 
     public static void placeGarlic(Vector3 pos)
     {
         _ = new Garlic(pos);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GarlicPlaced", Vampire.vampire?.PlayerId, null, pos.x, pos.y);
     }
 
     public static void trackerUsedTracker(byte targetId)
     {
+        var target = PlayerById(targetId);
         Tracker.usedTracker = true;
-        foreach (PlayerControl player in PlayerControl.AllPlayerControls)
-            if (player.PlayerId == targetId)
-                Tracker.tracked = player;
+        Tracker.tracked = target;
+        if (target == null) return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("TrackerUsed", Tracker.tracker?.PlayerId, target.PlayerId);
     }
 
-    public static void deputyUsedHandcuffs(byte targetId)
+    public static void deputyUsedHandcuffs(byte userId, byte targetId)
     {
-        //var target = PlayerById(targetId);
+        var target = PlayerById(targetId);
+        var user = PlayerById(userId) ?? Sheriff.Deputy ?? Sheriff.formerDeputy;
         Sheriff.remainingHandcuffs--;
         Sheriff.handcuffedPlayers.Add(targetId);
+        if (target != null && AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("Handcuff", user?.PlayerId, target.PlayerId);
     }
 
-    public static void jackalCreatesSidekick(byte targetId)
+    public static void jackalCreatesSidekick(byte jackalId, byte targetId)
     {
         var target = PlayerById(targetId);
         if (target == null) return;
+        var jackalOwner = PlayerById(jackalId) ?? Jackal.jackal.FirstOrDefault(x => x.IsAlive()) ?? Jackal.jackal.FirstOrDefault();
         if (Executioner.target == target && Executioner.executioner != null && !Executioner.executioner.Data.IsDead)
         {
             if (Lawyer.lawyer == null && Executioner.promotesToLawyer)
@@ -1463,8 +1550,9 @@ public static class RPCProcedure
 
         erasePlayerRoles(target.PlayerId);
         setRole(targetId, (byte)RoleId.Sidekick);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("JackalCreateSidekick", jackalOwner?.PlayerId, targetId);
 
-        if (target == PlayerControl.LocalPlayer) SoundEffectsManager.play("jackalSidekick");
+        if (target == PlayerControl.LocalPlayer) SoundEffectsManager.Play("jackalSidekick");
         if (HandleGuesser.isGuesserGm && GuesserGM.guesserGamemodeSidekickIsAlwaysGuesser.GetBool() && !HandleGuesser.isGuesser(targetId))
             setGuesserGm(targetId);
         if (target.AmOwner)
@@ -1478,6 +1566,7 @@ public static class RPCProcedure
         var player = PlayerById(playerId);
         if (player == null) return;
         setRole(playerId, (byte)RoleId.Jackal);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("SidekickPromoted", playerId);
         Jackal.Sidekick = null;
         Jackal.canCreateSidekick = Jackal.jackalPromotedFromSidekickCanCreateSidekick;
     }
@@ -1508,6 +1597,7 @@ public static class RPCProcedure
         }
 
         setRole(playerId, (byte)RoleId.Impostor);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ThrallPromoted", playerId);
     }
     public static void pavlovsCreateDog(byte targetId)
     {
@@ -1537,23 +1627,26 @@ public static class RPCProcedure
         if (targetId == PlayerControl.LocalPlayer.PlayerId)
             PlayerControl.LocalPlayer.moveable = true;
         if (target == PlayerControl.LocalPlayer)
-            SoundEffectsManager.play("jackalSidekick");
+            SoundEffectsManager.Play("jackalSidekick");
         if (HandleGuesser.isGuesserGm && GuesserGM.guesserGamemodePavlovsdogIsAlwaysGuesser.GetBool() && !HandleGuesser.isGuesser(targetId))
             setGuesserGm(targetId);
         if (target.AmOwner)
             pavlovsdogsKillButton.Timer = pavlovsdogsKillButton.MaxTimer * 0.66f;
         Pavlovsdogs.createDogNum -= 1;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PavlovsDogCreated", Pavlovsdogs.pavlovsowner?.PlayerId, targetId);
     }
 
     public static void PavlovsRing(float duration)
     {
-        if (!Pavlovsdogs.pavlovsdogs.Any(x => x.AmOwner)) return;
-        SoundEffectsManager.play("ring");
-        pavlovsdogsKillButton.Multiplier = Pavlovsdogs.ringMultiplier;
-        _ = new LateTask(() =>
+        if (Pavlovsdogs.pavlovsdogs.Any(x => x.AmOwner))
         {
-            pavlovsdogsKillButton.Multiplier = 1f;
-        }, duration, "PavlovsRing");
+            SoundEffectsManager.Play("ring");
+            pavlovsdogsKillButton.Multiplier = Pavlovsdogs.ringMultiplier;
+            _ = new LateTask(() =>
+            {
+                pavlovsdogsKillButton.Multiplier = 1f;
+            }, duration, "PavlovsRing");
+        }
     }
 
     /// <summary>
@@ -1563,6 +1656,8 @@ public static class RPCProcedure
     {
         var player = PlayerById(playerId);
         if (player == null) return;
+
+        player.ResetInvisibility();
 
         // Crewmate roles
         if (player == Phantom.Player) Phantom.clearAndReload();
@@ -1729,27 +1824,31 @@ public static class RPCProcedure
             return;
         }
         InfoSleuth.target = player;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("InfoSleuthTarget", InfoSleuth.infoSleuth?.PlayerId, player.PlayerId);
     }
 
     public static void PlaceDecoy(PlayerControl player, Vector3 pos)
     {
-        if (!AmongUsClient.Instance.AmHost) return;
+        if (player == null || !AmongUsClient.Instance.AmHost) return;
         var decoy = new Decoy(player, pos);
         Marionette.decoy = decoy;
         NetworkCustomObject.NetworkSpawn(decoy, [player.PlayerId]);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("DecoyPlace", player?.PlayerId, null, (int)decoy.NetworkId);
     }
 
     public static void DecoyDestroy(PlayerControl player, ushort? decoyId)
     {
-        var decoy = decoyId.HasValue ? Decoy.Find<Decoy>(decoyId.Value) : null;
-        decoy?.Destroy();
-        Marionette.decoy = null;
+        var decoy = decoyId.HasValue ? NetworkCustomObject.Find<Decoy>(decoyId.Value) : null;
+        if (decoy != null) decoy.Destroy();
+        else if (!decoyId.HasValue) Marionette.decoy = null;
+        else return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("DecoyDestroy", player?.PlayerId, null, (int)(decoyId ?? 0));
     }
 
     public static void DecoySwap(PlayerControl player, ushort? decoyId, Vector3 playerPos, Vector3 decoyPos)
     {
-        var decoy = decoyId.HasValue ? Decoy.Find<Decoy>(decoyId.Value) : null;
-        if (decoy?.GameObject == null || decoy?.Renderer == null) return;
+        var decoy = decoyId.HasValue ? NetworkCustomObject.Find<Decoy>(decoyId.Value) : null;
+        if (player == null || decoy?.GameObject == null || decoy?.Renderer == null) return;
 
         bool playerFlip = player.cosmetics.FlipX;
         bool decoyFlip = decoy.Renderer.flipX;
@@ -1759,15 +1858,17 @@ public static class RPCProcedure
 
         player.cosmetics.SetFlipX(decoyFlip);
         decoy.Renderer.flipX = playerFlip;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("DecoySwap", player.PlayerId, null, (int)(decoyId ?? 0));
     }
 
     public static void balancerBalance(byte sourceId, byte player1Id, byte player2Id)
     {
-        Balancer.IsAbilityUsed--;
         PlayerControl? source = PlayerById(sourceId);
         PlayerControl? player1 = PlayerById(player1Id);
         PlayerControl? player2 = PlayerById(player2Id);
-        if (source is null || player1 is null || player2 is null) return;
+        if (source is null || player1 is null || player2 is null || Balancer.IsAbilityUsed <= 0) return;
+        Balancer.IsAbilityUsed--;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("BalancerBalance", sourceId, player1Id, player2Id, MeetingHudPatch.MeetingCount);
         Balancer.StartAbility(source, player1, player2);
 
         if (MeetingHud.Instance)
@@ -1787,13 +1888,16 @@ public static class RPCProcedure
     public static void setFutureErased(byte playerId)
     {
         var player = PlayerById(playerId);
+        if (player == null) return;
         Eraser.futureErased ??= new List<PlayerControl>();
-        if (player != null) Eraser.futureErased.Add(player);
+        Eraser.futureErased.Add(player);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("EraserMark", Eraser.eraser?.PlayerId, playerId);
     }
 
     public static void setFutureShifted(byte playerId)
     {
         Shifter.futureShift = PlayerById(playerId);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ShifterTarget", Shifter.shifter?.PlayerId, playerId);
     }
 
     public static void disperse()
@@ -1827,17 +1931,13 @@ public static class RPCProcedure
         Disperser.remainingDisperses--;
     }
 
-    public static void setFutureShielded(byte playerId)
-    {
-        Medic.futureShielded = PlayerById(playerId);
-        Medic.usedShield = true;
-    }
-
     public static void setFutureSpelled(byte playerId)
     {
         var player = PlayerById(playerId);
+        if (player == null) return;
         Witch.futureSpelled ??= new List<PlayerControl>();
-        if (player != null) Witch.futureSpelled.Add(player);
+        Witch.futureSpelled.Add(player);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("WitchSpell", Witch.witch?.PlayerId, playerId);
     }
 
     public static void placeNinjaTrace(Vector3 pos)
@@ -1849,26 +1949,25 @@ public static class RPCProcedure
 
     public static void PlaceClogGhost(PlayerControl player, Vector3 pos)
     {
+        if (player == null) return;
         _ = new GhostObject(player, pos);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ClogPlace", player.PlayerId, null, pos.x, pos.y);
     }
 
     public static void setInvisible(byte playerId, byte flag)
     {
         var target = PlayerById(playerId);
         if (target == null) return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("NinjaInvisible", target.PlayerId, null, flag != byte.MaxValue);
         if (flag == byte.MaxValue)
         {
-            target.cosmetics.currentBodySprite.BodySprite.color = Color.white;
-            target.cosmetics.colorBlindText.gameObject.SetActive(DataManager.Settings.Accessibility.ColorBlindMode);
-            target.cosmetics.colorBlindText.color = target.cosmetics.colorBlindText.color.SetAlpha(1f);
-
-            if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive && !isCamoComms)
-                target.setDefaultLook();
+            target.RestoreVisibilityAppearance();
+            target.RemoveOutfit(OutfitSource.Ninja);
             Ninja.isInvisable = false;
             return;
         }
 
-        target.setLook("", 6, "", "", "", "");
+        target.AddColorOutfit(OutfitSource.Ninja, OutfitPriority.Invisible, 6);
         var color = Color.clear;
         var canSee = PlayerControl.LocalPlayer.Data.Role.IsImpostor || PlayerControl.LocalPlayer.Data.IsDead;
         if (canSee) color.a = 0.1f;
@@ -1883,6 +1982,7 @@ public static class RPCProcedure
     {
         if (Yoyo.yoyo == null) return;
         Yoyo.markLocation(pos);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("YoyoMark", Yoyo.yoyo.PlayerId, null, pos.x, pos.y);
         new Silhouette(pos, -1, false);
     }
 
@@ -1892,6 +1992,7 @@ public static class RPCProcedure
         if (Yoyo.yoyo == null || Yoyo.markedLocation == null) return;
         var markedPos = (Vector3)Yoyo.markedLocation;
         Yoyo.yoyo.NetTransform.SnapTo(markedPos);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("YoyoBlink", Yoyo.yoyo.PlayerId, null, isFirstJump);
 
         var markedSilhouette = Silhouette.AllObjects.FirstOrDefault(s => s.GameObject!.transform.position.x == markedPos.x && s.GameObject.transform.position.y == markedPos.y);
         if (markedSilhouette != null)
@@ -1917,10 +2018,11 @@ public static class RPCProcedure
         PlayerControl? akujo = PlayerById(akujoId);
         PlayerControl? target = PlayerById(targetId);
 
-        if (akujo != null && Akujo.honmei == null)
+        if (akujo != null && target != null && Akujo.honmei == null)
         {
             Akujo.honmei = target;
             Akujo.breakLovers(target);
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("AkujoSetHonmei", akujo.PlayerId, target.PlayerId);
         }
     }
 
@@ -1929,11 +2031,12 @@ public static class RPCProcedure
         var akujo = PlayerById(akujoId);
         PlayerControl? target = PlayerById(targetId);
 
-        if (akujo != null && Akujo.keepsLeft > 0)
+        if (akujo != null && target != null && Akujo.keepsLeft > 0)
         {
             Akujo.keeps.Add(target);
             Akujo.breakLovers(target);
             Akujo.keepsLeft--;
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("AkujoSetKeep", akujo.PlayerId, target.PlayerId);
         }
     }
 
@@ -1941,6 +2044,7 @@ public static class RPCProcedure
     {
         Akujo.hasUsedUnifiedVote = used;
         Akujo.isUnifiedVoteActiveThisMeeting = used;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("AkujoUnifiedVote", Akujo.akujo?.PlayerId, null, used);
     }
     public static void akujoSuicide(byte akujoId)
     {
@@ -1948,6 +2052,7 @@ public static class RPCProcedure
         var partnerId = Akujo.honmei?.PlayerId ?? byte.MaxValue;
         if (akujo != null)
         {
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("AkujoSuicide", akujo.PlayerId, null, Akujo.honmei == null ? "NoHonmei" : "NoKeeps");
             akujo.Exiled();
             PlayerData.SetDeathReason(akujo, CustomDeathReason.Loneliness);
 
@@ -1978,8 +2083,11 @@ public static class RPCProcedure
         }
     }
 
-    public static void Mine(int ventId, byte[] buff, float zAxis)
+    public static void Mine(byte minerId, int ventId, byte[] buff, float zAxis)
     {
+        var caster = PlayerById(minerId) ?? Miner.miner;
+        if (AmongUsClient.Instance.AmHost && caster != null)
+            GameDataManager.RecordEvent("MinerDig", caster.PlayerId, null, ventId);
         var position = Vector3.zero;
         position.x = BitConverter.ToSingle(buff, 0 * sizeof(float));
         position.y = BitConverter.ToSingle(buff, 1 * sizeof(float));
@@ -2032,18 +2140,16 @@ public static class RPCProcedure
     {
         var target = PlayerById(playerId);
         if (target == null) return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PhantomSwoop", target.PlayerId, null, flag);
         if (!flag)
         {
-            target.cosmetics.currentBodySprite.BodySprite.color = Color.white;
-            target.cosmetics.colorBlindText.gameObject.SetActive(DataManager.Settings.Accessibility.ColorBlindMode);
-            target.cosmetics.colorBlindText.color = target.cosmetics.colorBlindText.color.SetAlpha(1f);
-            if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive & !isCamoComms)
-                target.setDefaultLook();
+            target.RestoreVisibilityAppearance();
+            target.RemoveOutfit(OutfitSource.Phantom);
             Phantom.isInvisable = false;
             return;
         }
 
-        target.setLook("", 6, "", "", "", "");
+        target.AddColorOutfit(OutfitSource.Phantom, OutfitPriority.Invisible, 6);
         var color = Color.clear;
         var canSee = Phantom.Player == PlayerControl.LocalPlayer || CanSeeGhostInfo;
         if (canSee) color.a = 0.1f;
@@ -2058,18 +2164,16 @@ public static class RPCProcedure
     {
         var target = PlayerById(playerId);
         if (target == null) return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("JackalSwoop", target.PlayerId, null, flag);
         if (!flag)
         {
-            target.cosmetics.currentBodySprite.BodySprite.color = Color.white;
-            target.cosmetics.colorBlindText.gameObject.SetActive(DataManager.Settings.Accessibility.ColorBlindMode);
-            target.cosmetics.colorBlindText.color = target.cosmetics.colorBlindText.color.SetAlpha(1f);
-            if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive & !isCamoComms)
-                target.setDefaultLook();
+            target.RestoreVisibilityAppearance();
+            target.RemoveOutfit(OutfitSource.Jackal);
             Jackal.isInvisable = false;
             return;
         }
 
-        target.setLook("", 6, "", "", "", "");
+        target.AddColorOutfit(OutfitSource.Jackal, OutfitPriority.Invisible, 6);
         var color = Color.clear;
         var canSee = Jackal.jackal.Any(x => x == PlayerControl.LocalPlayer) ||
                      Jackal.Sidekick == PlayerControl.LocalPlayer || CanSeeGhostInfo;
@@ -2088,47 +2192,32 @@ public static class RPCProcedure
         if (!AmongUsClient.Instance.AmHost) return;
         var killTrap = new KillTrap(player, pos);
         NetworkCustomObject.NetworkSpawn(killTrap, [playerId]);
-    }
-
-    public static void setInvisibleGen(byte playerId, byte flag)
-    {
-        var target = PlayerById(playerId);
-        if (target == null) return;
-        if (flag == byte.MaxValue)
-        {
-            target.cosmetics.currentBodySprite.BodySprite.color = Color.white;
-            target.cosmetics.colorBlindText.gameObject.SetActive(DataManager.Settings.Accessibility.ColorBlindMode);
-            target.cosmetics.colorBlindText.color = target.cosmetics.colorBlindText.color.SetAlpha(1f);
-            if (Camouflager.camouflageTimer <= 0 && !MushroomSabotageActive)
-                target.setDefaultLook(); // testing
-            return;
-        }
-
-        target.setLook("", 6, "", "", "", "");
-        var color = Color.clear;
-        if (PlayerControl.LocalPlayer.Data.IsDead) color.a = 0.1f;
-        target.cosmetics.currentBodySprite.BodySprite.color = color;
-        target.cosmetics.colorBlindText.gameObject.SetActive(false);
-        //target.cosmetics.colorBlindText.color = target.cosmetics.colorBlindText.color.SetAlpha(canSee ? 0.1f : 0f);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("KillTrapPlaced", playerId);
     }
 
     public static void placePortal(PlayerControl placer, Vector3 pos)
     {
         _ = new Portal(pos);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PortalPlaced", placer?.PlayerId ?? Portalmaker.portalmaker?.PlayerId);
         // 效颦者借用传送门制造者时，放置第二个门即启用
         if (placer != null) Imitator.EnableBorrowedPortals(placer);
     }
 
     public static void usePortal(byte playerId, byte exit)
     {
+        var user = PlayerById(playerId);
+        if (user == null || Portal.firstPortal == null || Portal.secondPortal == null) return;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PortalUsed", user.PlayerId);
         Portal.startTeleport(playerId, exit);
     }
 
     public static void placeJackInTheBox(PlayerControl player, Vector3 pos)
     {
-        if (!AmongUsClient.Instance.AmHost) return;
+        if (player == null || !AmongUsClient.Instance.AmHost) return;
+        pos += (Vector3)player.Collider.offset;
         var box = new JackInTheBox(player, pos);
         NetworkCustomObject.NetworkSpawn(box, [player.PlayerId]);
+        GameDataManager.RecordEvent("JackInTheBoxPlaced", player.PlayerId);
     }
 
     public static void lightsOut()
@@ -2146,6 +2235,7 @@ public static class RPCProcedure
 
         SecurityGuard.remainingScrews -= SecurityGuard.camPrice;
         SecurityGuard.placedCameras++;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("PlaceCamera", SecurityGuard.securityGuard?.PlayerId, null, SecurityGuard.placedCameras);
 
         var position = Vector3.zero;
         position.x = BitConverter.ToSingle(buff, 0 * sizeof(float));
@@ -2188,6 +2278,7 @@ public static class RPCProcedure
         var vent = MapUtilities.CachedShipStatus.AllVents.FirstOrDefault(x => x != null && x.Id == ventId);
         if (vent == null) return;
 
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("SealVent", SecurityGuard.securityGuard?.PlayerId, null, ventId);
         SecurityGuard.remainingScrews -= SecurityGuard.ventPrice;
         if (PlayerControl.LocalPlayer == SecurityGuard.securityGuard)
         {
@@ -2224,6 +2315,7 @@ public static class RPCProcedure
     public static void executionerSetTarget(byte playerId)
     {
         Executioner.target = PlayerById(playerId);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ExecutionerSetTarget", Executioner.executioner?.PlayerId, Executioner.target?.PlayerId);
     }
 
     public static void useCameraTime(float time)
@@ -2239,11 +2331,15 @@ public static class RPCProcedure
     public static void blackmailPlayer(byte playerId)
     {
         var target = PlayerById(playerId);
+        if (target == null) return;
         Blackmailer.blackmailed = target;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("Blackmail", Blackmailer.Player?.PlayerId, target.PlayerId);
     }
 
-    public static void showBodyGuardFlash()
+    public static void showBodyGuardFlash(byte attackerId, byte victimId)
     {
+        if (attackerId != byte.MaxValue && victimId != byte.MaxValue && AmongUsClient.Instance.AmHost)
+            GameDataManager.RecordEvent("MurderBlocked", attackerId, victimId, (int)RoleId.BodyGuard);
         if (BodyGuard.guarded?.AmOwner == true) BodyGuard.guarded.ShowFailedMurder();
         if (CustomOptionHolder.bodyGuardFlash.GetBool()) showFlash(BodyGuard.color);
     }
@@ -2251,20 +2347,22 @@ public static class RPCProcedure
     public static void bodyGuardGuardPlayer(byte targetId)
     {
         var target = PlayerById(targetId);
+        if (target == null) return;
         BodyGuard.usedGuard = true;
         BodyGuard.guarded = target;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("BodyGuardProtect", BodyGuard.bodyguard?.PlayerId, target.PlayerId);
     }
 
-    public static void SetBlanked(byte playerId, bool reset)
+    public static void SetBlanked(byte sourceId, byte targetId, bool reset)
     {
-        if (PlayerById(playerId) == null) return;
+        if (PlayerById(targetId) == null) return;
 
         if (reset)
-            Pursuer.blankedList.Remove(playerId);
+            Pursuer.blankedList.Remove(targetId);
         else
         {
-            Pursuer.blankedList.Add(playerId);
-            GameDataManager.RecordEvent("SetBlanked");
+            Pursuer.blankedList.Add(targetId);
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("SetBlanked", sourceId, targetId);
         }
     }
 
@@ -2273,6 +2371,7 @@ public static class RPCProcedure
         var target = PlayerById(playerId);
         if (target == null) return;
         firstKillPlayer = target;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("FirstKill", target.PlayerId);
     }
 
     public static void setTrap(byte playerId, byte[] buff)
@@ -2286,6 +2385,7 @@ public static class RPCProcedure
         position.y = BitConverter.ToSingle(buff, 1 * sizeof(float));
         var trap = new Trap(player, position);
         NetworkCustomObject.NetworkSpawn(trap, [playerId]);
+        GameDataManager.RecordEvent("TrapPlaced", playerId, null, Trapper.charges);
     }
 
     public static void setGuesserGm(byte playerId)
@@ -2335,18 +2435,21 @@ public static class RPCProcedure
 
     public static void placeBomb(PlayerControl player, Vector3 pos)
     {
-        if (!AmongUsClient.Instance.AmHost) return;
+        if (player == null || !AmongUsClient.Instance.AmHost) return;
         var bomb = new Bomb(player, pos);
         NetworkCustomObject.NetworkSpawn(bomb, [player.PlayerId]);
+        GameDataManager.RecordEvent("BombPlaced", player.PlayerId);
     }
 
-    public static void defuseBomb(ushort id)
+    public static void defuseBomb(byte playerId, ushort id)
     {
         var bomb = NetworkCustomObject.Find<Bomb>(id);
         if (bomb?.GameObject == null) return;
+        var defuser = PlayerById(playerId);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("BombDefused", defuser?.PlayerId, bomb.Owner?.PlayerId);
         try
         {
-            SoundEffectsManager.playAtPosition("bombDefused", bomb.GameObject.transform.position, range: Terrorist.soundRange);
+            SoundEffectsManager.PlayAtPosition("bombDefused", bomb.GameObject.transform.position, range: Terrorist.soundRange);
         }
         catch
         {
@@ -2360,7 +2463,10 @@ public static class RPCProcedure
 
     public static void GaolerMarkPrisoner(byte prisonerId)
     {
-        Gaoler.currentPrisoner = PlayerById(prisonerId);
+        var prisoner = PlayerById(prisonerId);
+        if (prisoner == null) return;
+        Gaoler.currentPrisoner = prisoner;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GaolerMark", Gaoler.Player?.PlayerId, prisoner.PlayerId);
     }
 
     public static void GaolerSyncMapPlayer(byte playerId)
@@ -2374,8 +2480,37 @@ public static class RPCProcedure
         if (target == null) return;
         Vampire.Thrall = target;
         Vampire.hasRecruited = true;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ThrallRecruited", target.PlayerId, Vampire.vampire?.PlayerId);
         Vampire.message = false;
         vampireRecruitButton.setActive(false);
+    }
+
+    public static void SetProsecute(bool pros)
+    {
+        var changed = Prosecutor.ProsecuteThisMeeting != pros;
+        Prosecutor.ProsecuteThisMeeting = pros;
+        if (pros && changed && AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ProsecuteStart", Prosecutor.prosecutor?.PlayerId);
+    }
+
+    public static void MayorRevealed()
+    {
+        Mayor.Revealed = true;
+        if (Guesser.guesserUI != null) Guesser.guesserUIExitButton.OnClick.Invoke();
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("MayorReveal", Mayor.mayor?.PlayerId);
+    }
+
+    public static void MayorMultiVote(bool multiVote)
+    {
+        Mayor.MultiVote = multiVote;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("MayorMultiVoteChange", Mayor.mayor?.PlayerId, null, Mayor.MultiVote);
+    }
+
+    public static void MayorSetVoteCount(int currentVote, float myVotes)
+    {
+        Mayor.CurrentVote = currentVote;
+        Mayor.MyVotes = myVotes;
+        if (currentVote > 0 && AmongUsClient.Instance.AmHost)
+            GameDataManager.RecordEvent("MayorVoteCountChange", Mayor.mayor?.PlayerId, null, currentVote, myVotes);
     }
 }
 
@@ -2411,6 +2546,12 @@ internal class RPCHandlerPatch
         catch { }
 
         if (callId < RPCProcedure.CustomRpcId) return true;
+        if (packetId == CustomRPC.RecordEvent)
+        {
+            if (!AmongUsClient.Instance.AmHost && __instance.GetClientId() == AmongUsClient.Instance.HostId)
+                GameDataManager.HandleRpcRecordEvent(reader);
+            return false;
+        }
 
         switch (packetId)
         {
@@ -2420,7 +2561,6 @@ internal class RPCHandlerPatch
                 break;
             case CustomRPC.SetRole:
                 RPCProcedure.setRole(reader.ReadByte(), reader.ReadByte());
-                GameDataManager.RecordEvent("SetRole", reader.ReadByte(), null, (RoleId)reader.ReadByte());
                 break;
             case CustomRPC.SetModifier:
                 RPCProcedure.setModifier(reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
@@ -2539,10 +2679,6 @@ internal class RPCHandlerPatch
                 Mimic.MimicRole(reader.ReadByte());
                 break;
 
-            case CustomRPC.ShowIndomitableFlash:
-                RPCProcedure.showIndomitableFlash();
-                break;
-
             case CustomRPC.VeteranAlert:
             {
                 var generation = (uint)reader.ReadInt32();
@@ -2554,11 +2690,11 @@ internal class RPCHandlerPatch
             }
 
             case CustomRPC.MedicSetShielded:
-                RPCProcedure.medicSetShielded(reader.ReadByte());
+                RPCProcedure.medicSetShielded(reader.ReadByte(), reader.ReadByte());
                 break;
 
             case CustomRPC.ShieldedMurderAttempt:
-                RPCProcedure.shieldedMurderAttempt(reader.ReadByte());
+                RPCProcedure.shieldedMurderAttempt(reader.ReadByte(), reader.ReadByte());
                 break;
 
             case CustomRPC.ShifterShift:
@@ -2571,6 +2707,10 @@ internal class RPCHandlerPatch
 
             case CustomRPC.GlitchMimic:
                 RPCProcedure.GlitchMimic(reader.ReadByte(), reader.ReadBoolean());
+                break;
+
+            case CustomRPC.GlitchHack:
+                RPCProcedure.GlitchHack(reader.ReadByte());
                 break;
 
             case CustomRPC.CamouflagerCamouflage:
@@ -2594,7 +2734,7 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.DeputyUsedHandcuffs:
-                RPCProcedure.deputyUsedHandcuffs(reader.ReadByte());
+                RPCProcedure.deputyUsedHandcuffs(reader.ReadByte(), reader.ReadByte());
                 break;
 
             case CustomRPC.DeputyPromotes:
@@ -2602,7 +2742,7 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.JackalCreatesSidekick:
-                RPCProcedure.jackalCreatesSidekick(reader.ReadByte());
+                RPCProcedure.jackalCreatesSidekick(reader.ReadByte(), reader.ReadByte());
                 break;
 
             case CustomRPC.PavlovsCreateDog:
@@ -2635,10 +2775,6 @@ internal class RPCHandlerPatch
 
             case CustomRPC.Disperse:
                 RPCProcedure.disperse();
-                break;
-
-            case CustomRPC.SetFutureShielded:
-                RPCProcedure.setFutureShielded(reader.ReadByte());
                 break;
 
             case CustomRPC.PlaceNinjaTrace:
@@ -2690,7 +2826,7 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.SetBlanked:
-                RPCProcedure.SetBlanked(reader.ReadByte(), reader.ReadBoolean());
+                RPCProcedure.SetBlanked(reader.ReadByte(), reader.ReadByte(), reader.ReadBoolean());
                 break;
 
             case CustomRPC.GiveBomb:
@@ -2706,7 +2842,7 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.ShowBodyGuardFlash:
-                RPCProcedure.showBodyGuardFlash();
+                RPCProcedure.showBodyGuardFlash(reader.ReadByte(), reader.ReadByte());
                 break;
 
             case CustomRPC.SetInvisible:
@@ -2721,14 +2857,9 @@ internal class RPCHandlerPatch
                 RPCProcedure.setJackalSwoop(reader.ReadByte(), reader.ReadBoolean());
                 break;
 
-            case CustomRPC.SetInvisibleGen:
-                RPCProcedure.setInvisibleGen(reader.ReadByte(), reader.ReadByte());
-                break;
-
             case CustomRPC.Mine:
-                RPCProcedure.Mine(reader.ReadInt32(), reader.ReadBytesAndSize(), (float)reader.ReadSingle());
+                RPCProcedure.Mine(reader.ReadByte(), reader.ReadInt32(), reader.ReadBytesAndSize(), (float)reader.ReadSingle());
                 break;
-
             case CustomRPC.CursedTurn:
                 Cursed.TurnToImpostor(reader.ReadByte());
                 break;
@@ -2750,7 +2881,7 @@ internal class RPCHandlerPatch
                 break;
 
             case CustomRPC.DefuseBomb:
-                RPCProcedure.defuseBomb(reader.ReadUInt16());
+                RPCProcedure.defuseBomb(reader.ReadByte(), reader.ReadUInt16());
                 break;
 
             case CustomRPC.ShareGameMode:
@@ -2816,8 +2947,6 @@ internal class RPCHandlerPatch
             case CustomRPC.YoyoBlink:
                 RPCProcedure.yoyoBlink(reader.ReadBoolean(), reader.ReadVector3());
                 break;
-            case CustomRPC.SetFutureReveal:
-                break;
             case CustomRPC.TrapperKill:
                 KillTrap.trapKill(reader.ReadPlayer(), reader.ReadPlayer(), reader.ReadUInt16());
                 break;
@@ -2831,12 +2960,11 @@ internal class RPCHandlerPatch
                 KillTrap.disableTrap(reader.ReadUInt16());
                 break;
             case CustomRPC.Prosecute:
-                Prosecutor.ProsecuteThisMeeting = reader.ReadBoolean();
+                RPCProcedure.SetProsecute(reader.ReadBoolean());
                 break;
 
             case CustomRPC.MayorRevealed:
-                Mayor.Revealed = true;
-                if (Guesser.guesserUI != null) Guesser.guesserUIExitButton.OnClick.Invoke();
+                RPCProcedure.MayorRevealed();
                 break;
 
             case CustomRPC.SurvivorVestActive:
@@ -2905,7 +3033,7 @@ internal class RPCHandlerPatch
                 SchrodingersCat.State = (SchrodingersCat.CatState)reader.ReadByte();
                 break;
             case CustomRPC.SyncGunsmithChange:
-                Gunsmith.remainingChange = reader.ReadInt32();
+                Gunsmith.SyncGunsmithChange(reader.ReadInt32());
                 break;
             case CustomRPC.PoltergeistMove:
                 Poltergeist.MoveDeadBody(reader.ReadByte(), reader.ReadVector2());
@@ -2926,11 +3054,10 @@ internal class RPCHandlerPatch
                 Jailor.ExiledJailed(reader.ReadPlayer(), reader.ReadPlayer());
                 break;
             case CustomRPC.MayorMultiVote:
-                Mayor.MultiVote = reader.ReadBoolean();
+                RPCProcedure.MayorMultiVote(reader.ReadBoolean());
                 break;
             case CustomRPC.MayorSetVoteCount:
-                Mayor.CurrentVote = reader.ReadInt32();
-                Mayor.MyVotes = reader.ReadSingle();
+                RPCProcedure.MayorSetVoteCount(reader.ReadInt32(), reader.ReadSingle());
                 break;
             case CustomRPC.ShareFriendCode:
                 GameDataManager.Instance.ShareFriendCode(reader.ReadByte(), reader.ReadString());
@@ -2938,14 +3065,8 @@ internal class RPCHandlerPatch
             case CustomRPC.ShareDeathReasonAndKiller:
                 PlayerData.SetDeathReason(reader.ReadPlayer(), (CustomDeathReason)reader.ReadByte(), reader.ReadPlayer());
                 break;
-            case CustomRPC.RecordEvent:
-                GameDataManager.HandleRpcRecordEvent(reader);
-                break;
             case CustomRPC.NetworkObjectSpawn:
                 NetworkCustomObject.HandleSpawn(reader.ReadString(), reader.ReadUInt16(), reader.ReadVector3(), reader.ReadBytesAndSize());
-                break;
-            case CustomRPC.NetworkObjectDespawn:
-                NetworkCustomObject.HandleDespawn(reader.ReadUInt16());
                 break;
 
             // 新职业：效颦者 / 陷阱师 / 灵光师 / 卡提希娅
@@ -3042,23 +3163,10 @@ internal class RPCHandlerPatch
                 RPCProcedure.sendChatToChannel(reader.ReadPlayer(), (ChatControllerPatch.ChannelType)reader.ReadByte(), reader.ReadString());
                 break;
             case CustomRPC.SetConfesser:
-                {
-                    var confesser = reader.ReadPlayer();
-                    var roleType = (Oracle.CRoleType)reader.ReadInt32();
-                    Oracle.Confesser = confesser;
-                    Oracle.ConfesserType = roleType;
-                }
+                Oracle.SetConfesser(reader.ReadPlayer(), (Oracle.CRoleType)reader.ReadInt32());
                 break;
             case CustomRPC.SendOracleReport:
-                {
-                    var confesser = reader.ReadPlayer();
-                    var text = reader.ReadString();
-                    if (Oracle.Player == null) break;
-                    if (Oracle.Player.AmOwner)
-                        HudManager.Instance.Chat.AddChat(confesser, text);
-                    else if (CanSeeGhostInfo)
-                        HudManager.Instance.Chat.AddChat(Oracle.Player, text);
-                }
+                Oracle.HandleOracleReport(reader.ReadPlayer(), reader.ReadString());
                 break;
             case CustomRPC.SoulSightSuicide:
                 SoulSight.Suicide(reader.ReadPlayer());

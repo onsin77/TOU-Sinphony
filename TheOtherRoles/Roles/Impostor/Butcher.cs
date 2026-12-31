@@ -14,6 +14,32 @@ public class Butcher
 
     public static Sprite ButtonSprite = new ResourceSprite("DissectedButton.png");
 
+    public static void DissectionBody(byte targetId)
+    {
+        if (butcher == null || PlayerById(targetId) == null) return;
+        var list = new List<Vector3>();
+        list.AddRange(MapData.MapSpawnPosition(false));
+        list.AddRange(MapData.FindVentSpawnPositions(false));
+        list.Shuffle();
+
+        for (var i = 0; i < dissectedBodyCount; i++)
+        {
+            if (list.Count == 0) break;
+            var pos = list.RandomTake();
+            var writer = StartRPC(CustomRPC.CreateDeadBody);
+            writer.Write(targetId);
+            writer.Write(pos);
+            writer.Write(i);
+            writer.EndRPC();
+            RPCProcedure.CreateDeadBody(targetId, pos, i);
+            list.Remove(pos);
+        }
+
+        dissectedId = byte.MaxValue;
+        canDissection = false;
+        SoundEffectsManager.Play("cleanerClean");
+    }
+
     public static void clearAndReload()
     {
         butcher = null;

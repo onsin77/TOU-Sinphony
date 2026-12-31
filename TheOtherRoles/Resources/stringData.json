@@ -246,6 +246,18 @@
         "0": "Submerged Exclusive Preset",
         "13": "Submerged专属预设"
     },
+    "unitMeters": {
+        "0": "{0}m",
+        "13": "{0} 米"
+    },
+    "unitSeconds": {
+        "0": "{0}s",
+        "13": "{0} 秒"
+    },
+    "unitTimes": {
+        "0": "{0}x",
+        "13": "{0} 倍"
+    },
     "activateRoles": {
         "0": "Enable Mod Roles and Block Vanilla Roles",
         "13": "启用模组职业并禁用原版职业"
@@ -350,6 +362,10 @@
         "0": "During Gameplay",
         "13": "仅会议外"
     },
+    "exclusiveAssignment": {
+        "0": "Exclusive Role Group ",
+        "13": "互斥职业组 "
+    },
     "MeetingOptions": {
         "0": "Meeting Options",
         "13": "会议设置"
@@ -386,7 +402,7 @@
         "0": "Disable Skipping in General Meetings",
         "13": "在普通会议时不允许跳过"
     },
-    "SkipAsSelfVote": {
+    "skipAsSelfVote": {
         "0": "No Vote Defaults to Self-Vote",
         "13": "跳过视为投自己"
     },
@@ -1139,6 +1155,18 @@
         "0": "Camo Duration",
         "13": "隐蔽状态持续时间"
     },
+    "vampireCanRecruit": {
+        "0": "Vampire Can Recruit Thrall",
+        "13": "吸血鬼可招募眷属"
+    },
+    "vampireRecruitCooldown": {
+        "0": "Recruit Thrall Cooldown",
+        "13": "招募冷却时间"
+    },
+    "vampireRecruitRange": {
+        "0": "Recruit Thrall Range",
+        "13": "招募距离"
+    },
     "vampireKillDelay": {
         "0": "Vampire Kill Delay",
         "13": "从吸血到击杀所需时间"
@@ -1324,8 +1352,8 @@
         "13": "驱逐女巫可拯救被诅咒者"
     },
     "witchSpellRangeExtension": {
-        "0": "Spelling Extension",
-        "13": "下咒距离延长"
+        "0": "Spelling Range Bonus",
+        "13": "下咒距离加成"
     },
     "ninjaCooldown": {
         "0": "Ninja Mark Cooldown",
@@ -1451,8 +1479,8 @@
         "13": "陷阱击杀声音传播范围"
     },
     "evilTrapperPlaceSoundRange": {
-        "0": "Trap Placec Sound Range",
-        "13": "陷阱放置声音传播范围 "
+        "0": "Trap Place Sound Range",
+        "13": "陷阱放置声音传播范围"
     },
     "gamblerMinCooldown": {
         "0": "Kill Cooldown on Success",
@@ -2045,6 +2073,10 @@
         "0": "Jackal and Sidekick See Vents Highlighted",
         "13": "豺狼/跟班可见工程师管道高光"
     },
+    "engineerHighlightForTeamNeutral": {
+        "0": "Neutral Teams See Vents Highlighted",
+        "13": "中立阵营可见工程师管道高光"
+    },
     "privateInvestigatorSeeColor": {
         "0": "Can See Target Player Color",
         "13": "可见技能触发时对方具体颜色"
@@ -2098,7 +2130,8 @@
         "13": "警长/捕快可以互相确认"
     },
     "deputyHandcuffsRangeExtension": {
-        "13": "上铐距离延长"
+        "0": "Handcuff Range Bonus",
+        "13": "上铐距离加成"
     },
     "deputyGetsPromoted": {
         "0": "Deputy Gets Promoted to Sheriff",
@@ -2944,10 +2977,6 @@
         "0": "Confess Cannot Be Guessed",
         "13": "保护信徒不会被猜测"
     },
-    "engineerHighlightForTeamNeutral": {
-        "0": "Neutral Teams See Vents Highlighted",
-        "13": "中立阵营可见工程师管道高光"
-    },
     "aurialAffectedByVortox": {
         "0": "Aurial Affected by Vortox",
         "13": "灵光师受迷乱漩涡影响"
@@ -3139,6 +3168,10 @@
     "ChannelSwitchNotice": {
         "0": "(Press {0} to switch channels)",
         "13": " ( 按下 {0} 键更换聊天频道 )"
+    },
+    "stopGameStartText": {
+        "0": "STOP",
+        "13": "STOP"
     },
     "Host": {
         "0": "Host",
@@ -3692,6 +3725,9 @@
     "GuessChat.Specoality": {
         "13": "猜测错误"
     },
+    "Blackmailer.BlackmailChat": {
+        "13": "你已被勒索，本轮会议无法投票、发送消息、使用会议能力。"
+    },
     "trapperGotTrapText": {
         "0": "{0} has been trapped!",
         "13": "{0} 掉进了陷阱里！"
@@ -4072,6 +4108,170 @@
     "DeathReason.Dreamlink": {
         "0": "Dragged by {0}",
         "13": "被 {0} 拖入梦渊"
+    },
+    "help.tab.roles": {
+        "0": "Roles",
+        "13": "职业"
+    },
+    "help.tab.myInfo": {
+        "0": "My Role",
+        "13": "我的职业"
+    },
+    "help.tab.options": {
+        "0": "Game Options",
+        "13": "游戏设置"
+    },
+    "help.tab.guide": {
+        "0": "Guide",
+        "13": "操作说明"
+    },
+    "help.noTab": {
+        "0": "No help page available.",
+        "13": "没有可用的帮助页面"
+    },
+    "help.roles.empty": {
+        "0": "No roles match the filter.",
+        "13": "没有符合条件的职业"
+    },
+    "help.roles.filter.all": {
+        "0": "All",
+        "13": "全部"
+    },
+    "help.roles.team.impostor": {
+        "0": "Impostor",
+        "13": "伪装者"
+    },
+    "help.roles.team.neutral": {
+        "0": "Neutral",
+        "13": "中立"
+    },
+    "help.roles.team.crewmate": {
+        "0": "Crewmate",
+        "13": "船员"
+    },
+    "help.roles.team.modifier": {
+        "0": "Modifier",
+        "13": "附加能力"
+    },
+    "help.roles.team.ghost": {
+        "0": "Ghost",
+        "13": "幽灵职业"
+    },
+    "help.roles.team.other": {
+        "0": "Other",
+        "13": "其他"
+    },
+    "help.roles.detail.short": {
+        "0": "Summary",
+        "13": "简介"
+    },
+    "help.roles.detail.full": {
+        "0": "Details",
+        "13": "详细说明"
+    },
+    "help.roles.detail.intro": {
+        "0": "Introduction",
+        "13": "开场介绍"
+    },
+    "help.options.empty": {
+        "0": "No options to display.",
+        "13": "没有可显示的设置"
+    },
+    "help.options.vanilla": {
+        "0": "Vanilla Settings",
+        "13": "原版设置"
+    },
+    "help.options.filter.all": {
+        "0": "All",
+        "13": "全部"
+    },
+    "help.options.filter.general": {
+        "0": "General",
+        "13": "通用"
+    },
+    "help.options.filter.impostor": {
+        "0": "Impostor",
+        "13": "伪装者"
+    },
+    "help.options.filter.neutral": {
+        "0": "Neutral",
+        "13": "中立"
+    },
+    "help.options.filter.crewmate": {
+        "0": "Crewmate",
+        "13": "船员"
+    },
+    "help.options.filter.modifier": {
+        "0": "Modifier",
+        "13": "附加能力"
+    },
+    "help.myInfo.empty": {
+        "0": "No role assigned yet.",
+        "13": "尚未分配职业"
+    },
+    "help.myInfo.mainRole": {
+        "0": "Main Role",
+        "13": "主职业"
+    },
+    "help.myInfo.modifiers": {
+        "0": "Modifiers",
+        "13": "附加能力"
+    },
+    "help.myInfo.ghostRole": {
+        "0": "Ghost Role",
+        "13": "幽灵职业"
+    },
+    "help.guide.empty": {
+        "0": "Guide content is not available yet.",
+        "13": "尚未提供"
+    },
+    "help.roles.state.all": {
+        "0": "All",
+        "13": "全部"
+    },
+    "help.roles.state.enabled": {
+        "0": "Enabled",
+        "13": "已启用"
+    },
+    "help.roles.state.disabled": {
+        "0": "Disabled",
+        "13": "未启用"
+    },
+    "help.title": {
+        "0": "Help",
+        "13": "帮助"
+    },
+    "help.detail.back": {
+        "0": "< Back",
+        "13": "< 返回"
+    },
+    "help.roles.detail.options": {
+        "0": "Options",
+        "13": "设定"
+    },
+    "rolePickNone": {
+        "0": "None",
+        "13": "未选择"
+    },
+    "rolePickSelectAll": {
+        "0": "Select All",
+        "13": "全选"
+    },
+    "rolePickClear": {
+        "0": "Clear",
+        "13": "清空"
+    },
+    "rolePickDone": {
+        "0": "Done",
+        "13": "完成"
+    },
+    "rolePickSelectedCount": {
+        "0": "Selected {0} / {1}",
+        "13": "已选 {0} / {1}"
+    },
+    "presetTemporary": {
+        "0": "Temporary",
+        "13": "临时"
     },
     "Aurial.RadiationProgress": {
         "0": "Radiation hit ({0}/{1}).",

@@ -139,31 +139,20 @@ public static class PlayerControlFixedUpdatePatch
         // Camouflage reset and set Morphling look if necessary
         if (oldCamouflageTimer > 0f && Camouflager.camouflageTimer <= 0f)
         {
-            Camouflager.resetCamouflage();
             camoReset();
             if (Glitch.morphTimer > 0f && Glitch.Player != null && Glitch.morphTarget != null)
-            {
-                var target = Glitch.morphTarget;
-                Glitch.Player.setLook(target.Data.PlayerName, target.Data.DefaultOutfit.ColorId,
-                    target.Data.DefaultOutfit.HatId, target.Data.DefaultOutfit.VisorId,
-                    target.Data.DefaultOutfit.SkinId, target.Data.DefaultOutfit.PetId);
-            }
+                Glitch.Player.AddOutfit(OutfitSource.Morph, OutfitPriority.Morph, Glitch.morphTarget.Data.DefaultOutfit);
         }
 
         // If the MushRoomSabotage ends while Morph is still active set the Morphlings look to the target's look
         if (mushroomSaboWasActive)
         {
             if (Glitch.morphTimer > 0f && Glitch.Player != null && Glitch.morphTarget != null)
-            {
-                var target = Glitch.morphTarget;
-                Glitch.Player.setLook(target.Data.PlayerName, target.Data.DefaultOutfit.ColorId,
-                    target.Data.DefaultOutfit.HatId, target.Data.DefaultOutfit.VisorId,
-                    target.Data.DefaultOutfit.SkinId, target.Data.DefaultOutfit.PetId);
-            }
+                Glitch.Player.AddOutfit(OutfitSource.Morph, OutfitPriority.Morph, Glitch.morphTarget.Data.DefaultOutfit);
 
             if (Camouflager.camouflageTimer > 0)
                 foreach (PlayerControl player in PlayerControl.AllPlayerControls)
-                    player.setLook("", 6, "", "", "", "");
+                    player.AddColorOutfit(OutfitSource.Camouflage, OutfitPriority.Camouflage, 6);
         }
 
         // Morphling reset (only if camouflage is inactive)
@@ -264,8 +253,8 @@ internal class PlayerControlRevivePatch
 
         RPCProcedure.clearGhostRoles(__instance.PlayerId);
 
-        GameDataManager.RecordEvent("Revive", __instance?.PlayerId);
         PlayerData.ClearDeathReason(__instance);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("Revive", __instance?.PlayerId);
     }
 }
 
@@ -289,7 +278,7 @@ internal class CmdReportDeadPatch
     private static void Postfix(PlayerControl __instance, [HarmonyArgument(0)] GameData.PlayerInfo target)
     {
         Message($"报告玩家 {__instance.Data.PlayerName} 被报告尸体 {target?.PlayerName ?? "null"}", "CmdReportDeadBody");
-        GameDataManager.RecordEvent("ReportDeadBody", __instance?.PlayerId, target?.PlayerId);
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("ReportDeadBody", __instance?.PlayerId, target?.PlayerId);
 
         // Medic or Detective report
         var isMedicReport = Medic.medic != null && Medic.medic == PlayerControl.LocalPlayer &&
@@ -604,10 +593,10 @@ public static class MurderPlayerPatch
         var deadPlayer = new Alchemyst.DeadPlayer(target, DateTime.UtcNow, deathReason, __instance, target.transform.position);
         Alchemyst.futureDeadBodies.Add(new Tuple<Alchemyst.DeadPlayer, Vector3>(deadPlayer, target.transform.position));
 
-        // LastImpostor cooldown
+        // LastImpostor cooldown (deduction & mini multiplier applied in SetKillTimer)
         if (LastImpostor.lastImpostor != null && __instance == LastImpostor.lastImpostor && PlayerControl.LocalPlayer == __instance)
         {
-            LastImpostor.lastImpostor.SetKillTimer(Mathf.Max(0f, ModOption.KillCooldown - LastImpostor.deduce));
+            LastImpostor.lastImpostor.SetKillTimer(ModOption.KillCooldown);
         }
 
         if (Dreamcatcher.Player != null && Dreamcatcher.Player.PlayerId == target.PlayerId && Dreamcatcher.Dreamed.IsAlive() && __instance == PlayerControl.LocalPlayer)
@@ -644,13 +633,10 @@ public static class MurderPlayerPatch
             }
         }
 
-        // Mini Set Impostor Mini kill timer (Due to mini being a modifier, all "SetKillTimers" must have happened before this!)
-        if (Mini.mini != null && __instance == Mini.mini && __instance == PlayerControl.LocalPlayer)
+        // Gunsmith cooldown uses its own kill cooldown base
+        if (Gunsmith.Player != null && __instance == Gunsmith.Player && PlayerControl.LocalPlayer == __instance)
         {
-            var multiplier = 1f;
-            if (Mini.mini != null && PlayerControl.LocalPlayer == Mini.mini)
-                multiplier = Mini.isGrownUp ? 0.66f : 2f;
-            Mini.mini.SetKillTimer(__instance.killTimer * multiplier);
+            __instance.SetKillTimer(Gunsmith.KillCooldown);
         }
 
         // Cleaner Button Sync
@@ -745,24 +731,9 @@ internal class PlayerControlSetCoolDownPatch
     {
         if (GameOptionsManager.Instance.currentGameOptions.GameMode == GameModes.HideNSeek) return true;
 
-        var cooldown = ModOption.KillCooldown;
-        var multiplier = 1f;
-        var addition = 0f;
-
-        if (Mini.mini != null && PlayerControl.LocalPlayer == Mini.mini)
-            multiplier = Mini.isGrownUp ? 0.66f : 2f;
-        if (BountyHunter.bountyHunter != null && PlayerControl.LocalPlayer == BountyHunter.bountyHunter)
-            addition = BountyHunter.punishmentTime;
-        if (Gambler.gambler != null && PlayerControl.LocalPlayer == Gambler.gambler)
-            addition = Gambler.maxCooldown - ModOption.KillCooldown;
-        if (Gunsmith.Player != null && PlayerControl.LocalPlayer == Gunsmith.Player)
-            cooldown = Gunsmith.KillCooldown;
-
-        if (LastImpostor.lastImpostor != null && PlayerControl.LocalPlayer == LastImpostor.lastImpostor)
-            addition -= LastImpostor.deduce;
-
-        __instance.killTimer = Mathf.Clamp(time, 0f, (cooldown * multiplier) + addition);
-        FastDestroyableSingleton<HudManager>.Instance.KillButton.SetCoolDown(__instance.killTimer, (cooldown * multiplier) + addition);
+        __instance.killTimer = GetModifiedKillCooldown(time);
+        float maxTimer = Mathf.Max(GetModifiedKillCooldown(ModOption.KillCooldown), __instance.killTimer, 1f);
+        FastDestroyableSingleton<HudManager>.Instance.KillButton.SetCoolDown(__instance.killTimer, maxTimer);
         return false;
     }
 }
@@ -971,6 +942,7 @@ public static class DisconnectPatch
     public static void DisconnectPostfix(PlayerControl player, DisconnectReasons reason)
     {
         Message($"玩家 {player?.Data?.PlayerName ?? "null"} 断开连接 {reason}", "HandleDisconnect");
+        if (InGame && AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("Disconnect", player?.PlayerId);
 
         if (player != null)
         {

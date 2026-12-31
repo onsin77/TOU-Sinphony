@@ -43,14 +43,14 @@ public static class Sheriff
 
         if (active)
         {
-            handcuffedKnows.Add(playerId, handcuffDuration);
+            handcuffedKnows[playerId] = handcuffDuration;
             handcuffedPlayers.RemoveAll(x => x == playerId);
         }
 
         if (playerId == PlayerControl.LocalPlayer.PlayerId)
         {
             CustomButton.setAllButtonsHandcuffedStatus(active);
-            SoundEffectsManager.play("deputyHandcuff");
+            SoundEffectsManager.Play("deputyHandcuff");
         }
     }
 
@@ -68,9 +68,14 @@ public static class Sheriff
 
     public static void replaceCurrentSheriff()
     {
-        formerDeputy = Deputy;
-        RPCProcedure.setRole(Deputy.PlayerId, (byte)RoleId.Sheriff);
+        var promoted = Deputy;
+        if (promoted == null) return;
+        var keepsCuffs = keepsHandcuffsOnPromotion;
+        var cuffs = (int)remainingHandcuffs;
+        formerDeputy = promoted;
+        RPCProcedure.setRole(promoted.PlayerId, (byte)RoleId.Sheriff);
         Deputy = null;
+        if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("DeputyPromoted", promoted.PlayerId, null, keepsCuffs, cuffs);
         currentTarget = null;
         cooldown = CustomOptionHolder.sheriffCooldown.GetFloat();
     }

@@ -78,11 +78,18 @@ public class Avenger
 
             RPCProcedure.erasePlayerRoles(otherLover.PlayerId);
             RPCProcedure.setRole(otherLover.PlayerId, (byte)RoleId.Avenger);
+            if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("AvengerConvert", otherLover.PlayerId, killer.PlayerId, (int)originRole);
 
             Player = otherLover;
             Lover = target;
             Target = killer;
             Lovers.clearAndReload();
+
+            if (Executioner.target == target && Executioner.executioner != null && !Executioner.executioner.Data.IsDead)
+            {
+                RPCProcedure.setRole(Executioner.executioner.PlayerId, (byte)RoleId.Pursuer);
+                Executioner.clearAndReload();
+            }
 
             if (otherLover == Lawyer.target && Lawyer.lawyer != null)
                 Lawyer.PromotesToPursuer(false);

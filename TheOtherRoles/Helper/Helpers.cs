@@ -96,12 +96,6 @@ public static class Helpers
         return killerTeam;
     }
 
-    public static PlayerControl SetTarget(IEnumerable<PlayerControl> ignoreList = null, bool onlyCrewmates = false,
-        bool inVented = false, float distances = 0f, IEnumerable<PlayerControl> targetPlayers = null, PlayerControl sourcePlayer = null)
-    {
-        return PlayerControlFixedUpdatePatch.SetTarget(onlyCrewmates, inVented, ignoreList, sourcePlayer, targetPlayers, distances);
-    }
-
     public static void SetPlayerOutline(PlayerControl target, Color color)
     {
         if (target == null || target.cosmetics?.currentBodySprite?.BodySprite == null) return;
@@ -177,12 +171,7 @@ public static class Helpers
     {
         Camouflager.resetCamouflage();
         if (Glitch.morphTimer > 0f && Glitch.Player != null && Glitch.morphTarget != null)
-        {
-            var target = Glitch.morphTarget;
-            Glitch.Player.setLook(target.Data.PlayerName, target.Data.DefaultOutfit.ColorId,
-                target.Data.DefaultOutfit.HatId, target.Data.DefaultOutfit.VisorId, target.Data.DefaultOutfit.SkinId,
-                target.Data.DefaultOutfit.PetId);
-        }
+            Glitch.Player.AddOutfit(OutfitSource.Morph, OutfitPriority.Morph, Glitch.morphTarget.Data.DefaultOutfit);
     }
 
     public static void ExtendMeetingTime(float time)
@@ -677,9 +666,7 @@ public static class Helpers
         if (Camouflager.camouflageTimer > 0f || MushroomSabotageActive || isCamoComms)
             return true; // No names are visible
         if (SurveillanceMinigamePatch.nightVisionIsActive) return true;
-        if (Ninja.isInvisable && Ninja.ninja == target) return true;
-        if (Jackal.isInvisable && Jackal.jackal.Any(p => p == target)) return true;
-        if (Phantom.isInvisable && Phantom.Player == target) return true;
+        if (target.IsInvisible()) return true;
         if (ModOption.hideOutOfSightNametags && InGame && source.IsAlive() && !isFungle
             && PhysicsHelpers.AnythingBetween(localPlayer.GetTruePosition(), target.GetTruePosition(), Constants.ShadowMask, false))
             return true;

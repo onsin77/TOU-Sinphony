@@ -14,6 +14,7 @@ public static class ChatControllerPatch
         PavlovsChat,
         InfectedChat,
         GuesserMessage,
+        WitchMessage,
     }
 
     public enum ChannelType
@@ -348,6 +349,10 @@ public static class ChatControllerPatch
                     __instance.NameText.color = Color.yellow;
                     __instance.NameText.text = "MessageFromTheGuesser".Translate();
                     break;
+                case ChatTypes.WitchMessage:
+                    __instance.NameText.color = Witch.color;
+                    __instance.NameText.text = GetString("Witch");
+                    break;
                 case ChatTypes.ImpostorChat:
                     __instance.NameText.color = Palette.ImpostorRed;
                     __instance.NameText.text = $"{__instance.NameText.text} {"MessageFromTheImpostor".Translate()}";
@@ -376,6 +381,11 @@ public static class ChatControllerPatch
     {
         private static bool Prefix(ChatController __instance, [HarmonyArgument(0)] PlayerControl sourcePlayer, [HarmonyArgument(1)] string chatText, ref bool __state)
         {
+            if (CurrentChatType == ChatTypes.WitchMessage)
+            {
+                __state = false;
+                return true;
+            }
             var local = PlayerControl.LocalPlayer;
             if (MeetingHudPatch.IsLocalPlayerBlackmailed() && sourcePlayer == local) return false;
             if (sourcePlayer == local) return true;

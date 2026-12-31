@@ -221,6 +221,11 @@ public class CustomOptionHolder
     public static CustomOption witchTriggerBothCooldowns;
     public static CustomOption witchVoteSavesTargets;
     public static CustomOption witchSpellRange;
+    public static CustomOption witchBlockSpelledVote;
+    public static CustomOption witchDeathRestoresVote;
+    public static CustomOption witchCanManipulateVote;
+    public static CustomOption witchManipulateShowTarget;
+    public static CustomOption witchSpelledGetsWitchGuesser;
 
     public static CustomOption ninjaSpawnRate;
     public static CustomOption ninjaCooldown;
@@ -1179,6 +1184,11 @@ public class CustomOptionHolder
         witchTriggerBothCooldowns = Create(102405, Types.Impostor, "witchTriggerBothCooldowns", false, witchSpawnRate);
         witchVoteSavesTargets = Create(102406, Types.Impostor, "witchVoteSavesTargets", true, witchSpawnRate);
         witchSpellRange = Create(102407, Types.Impostor, "witchSpellRangeExtension", 1f, 0.75f, 3.5f, 0.125f, witchSpawnRate, format: "unitTimes");
+        witchBlockSpelledVote = Create(102408, Types.Impostor, "witchBlockSpelledVote", false, witchSpawnRate);
+        witchDeathRestoresVote = Create(102409, Types.Impostor, "witchDeathRestoresVote", true, witchBlockSpelledVote);
+        witchCanManipulateVote = Create(102410, Types.Impostor, "witchCanManipulateVote", false, witchBlockSpelledVote);
+        witchManipulateShowTarget = Create(102411, Types.Impostor, "witchManipulateShowTarget", true, witchCanManipulateVote);
+        witchSpelledGetsWitchGuesser = Create(102412, Types.Impostor, "witchSpelledGetsWitchGuesser", false, witchCanManipulateVote);
 
         ninjaSpawnRate = CreateRoleOption(102500, Types.Impostor, Cs(Ninja.color, "Ninja"), rates, RoleId.Ninja, null, true);
         ninjaCooldown = Create(102501, Types.Impostor, "ninjaCooldown", 20f, 10f, 60f, 2.5f, ninjaSpawnRate);

@@ -71,6 +71,9 @@ public static class Guesser
     public static void guesserOnClick(int buttonTarget, MeetingHud __instance)
     {
         if (guesserUI != null || __instance.state is MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Discussion) return;
+        var isWitchSpelledGuess = Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer);
+        if (isWitchSpelledGuess && Witch.GetSpelledGuessRemaining(PlayerControl.LocalPlayer.PlayerId) <= 0) return;
+
         var targetId = __instance.playerStates[buttonTarget].TargetPlayerId;
         if (PlayerById(targetId) == Jailor.Jailed && Jailor.Player.IsAlive()) return;
 
@@ -120,40 +123,63 @@ public static class Guesser
         Transform selectedButton = null;
 
         // From SuperNewRoles
-        var teamCount = ModOption.AllowGuessModifier ? 4 : 3;
-        for (int index = 0; index < teamCount; index++)
+        if (isWitchSpelledGuess)
         {
             Transform TeambuttonParent = new GameObject().transform;
             TeambuttonParent.SetParent(container);
             Transform Teambutton = UObject.Instantiate(buttonTemplate, TeambuttonParent);
             Teambutton.FindChild("ControllerHighlight").gameObject.SetActive(false);
-            Transform TeambuttonMask = UObject.Instantiate(maskTemplate, TeambuttonParent);
+            UObject.Instantiate(maskTemplate, TeambuttonParent);
             TextMeshPro Teamlabel = UObject.Instantiate(textTemplate, Teambutton);
-            //Teambutton.GetComponent<SpriteRenderer>().sprite = ShipStatus.Instance.CosmeticsCache.GetNameplate("nameplate_NoPlate").Image;
-            RoleSelectButtons.Add((RoleType)index, Teambutton.GetComponent<SpriteRenderer>());
-            TeambuttonParent.localPosition = new(-2.75f + (index * 1.75f), 2.225f, -200);
+            RoleSelectButtons.Add(RoleType.Impostor, Teambutton.GetComponent<SpriteRenderer>());
+            TeambuttonParent.localPosition = new(0f, 2.225f, -200);
             TeambuttonParent.localScale = new(0.55f, 0.55f, 1f);
-            Teamlabel.color = getTeamColor((RoleType)index);
-            //Info($"{Teamlabel.color} {(RoleTeam)index}");
-            Teamlabel.text = GetString(((RoleType)index is RoleType.Crewmate ? "Crewmate" : ((RoleType)index).ToString()) + "RolesText");
+            Teamlabel.color = getTeamColor(RoleType.Impostor);
+            Teamlabel.text = GetString("ImpostorRolesText");
             Teamlabel.alignment = TextAlignmentOptions.Center;
             Teamlabel.transform.localPosition = new Vector3(0, 0, Teamlabel.transform.localPosition.z);
             Teamlabel.transform.localScale *= 1.6f;
             Teamlabel.autoSizeTextContainer = true;
-
-            static void CreateTeamButton(Transform Teambutton, RoleType type)
+            Teambutton.GetComponent<PassiveButton>().OnClick.RemoveAllListeners();
+        }
+        else
+        {
+            var teamCount = ModOption.AllowGuessModifier ? 4 : 3;
+            for (int index = 0; index < teamCount; index++)
             {
-                Teambutton.GetComponent<PassiveButton>().OnClick.AddListener((UnityEngine.Events.UnityAction)(() =>
+                Transform TeambuttonParent = new GameObject().transform;
+                TeambuttonParent.SetParent(container);
+                Transform Teambutton = UObject.Instantiate(buttonTemplate, TeambuttonParent);
+                Teambutton.FindChild("ControllerHighlight").gameObject.SetActive(false);
+                Transform TeambuttonMask = UObject.Instantiate(maskTemplate, TeambuttonParent);
+                TextMeshPro Teamlabel = UObject.Instantiate(textTemplate, Teambutton);
+                //Teambutton.GetComponent<SpriteRenderer>().sprite = ShipStatus.Instance.CosmeticsCache.GetNameplate("nameplate_NoPlate").Image;
+                RoleSelectButtons.Add((RoleType)index, Teambutton.GetComponent<SpriteRenderer>());
+                TeambuttonParent.localPosition = new(-2.75f + (index * 1.75f), 2.225f, -200);
+                TeambuttonParent.localScale = new(0.55f, 0.55f, 1f);
+                Teamlabel.color = getTeamColor((RoleType)index);
+                //Info($"{Teamlabel.color} {(RoleTeam)index}");
+                Teamlabel.text = GetString(((RoleType)index is RoleType.Crewmate ? "Crewmate" : ((RoleType)index).ToString()) + "RolesText");
+                Teamlabel.alignment = TextAlignmentOptions.Center;
+                Teamlabel.transform.localPosition = new Vector3(0, 0, Teamlabel.transform.localPosition.z);
+                Teamlabel.transform.localScale *= 1.6f;
+                Teamlabel.autoSizeTextContainer = true;
+
+                static void CreateTeamButton(Transform Teambutton, RoleType type)
                 {
-                    guesserSelectRole(type);
-                    ReloadPage();
-                }));
+                    Teambutton.GetComponent<PassiveButton>().OnClick.AddListener((UnityEngine.Events.UnityAction)(() =>
+                    {
+                        guesserSelectRole(type);
+                        ReloadPage();
+                    }));
+                }
+                if (!PlayerControl.LocalPlayer.Data.IsDead) CreateTeamButton(Teambutton, (RoleType)index);
             }
-            if (!PlayerControl.LocalPlayer.Data.IsDead) CreateTeamButton(Teambutton, (RoleType)index);
         }
 
         static void ReloadPage()
         {
+            if (PageButtons.Count < 2) return;
             PageButtons[0].color = new(1, 1, 1, 1f);
             PageButtons[1].color = new(1, 1, 1, 1f);
             if (RoleButtons.Count != 0)
@@ -211,7 +237,7 @@ public static class Guesser
             }));
             PageButtons.Add(Pagebutton.GetComponent<SpriteRenderer>());
         }
-        if (!PlayerControl.LocalPlayer.Data.IsDead)
+        if (!PlayerControl.LocalPlayer.Data.IsDead && !isWitchSpelledGuess)
         {
             CreatePage(false, __instance, container);
             CreatePage(true, __instance, container);
@@ -220,6 +246,11 @@ public static class Guesser
         int ind = 0;
 
         #region 职业排除规则
+        if (isWitchSpelledGuess)
+        {
+            CreateRole(RoleInfo.witch);
+        }
+        else
         foreach (RoleInfo roleInfo in RoleInfo.allRoleInfos)
         {
             if (roleInfo == null) continue; // Not guessable roles
@@ -425,8 +456,16 @@ public static class Guesser
             buttons.Add(button);
             int row = i[(int)team] / 5;
             int col = i[(int)team] % 5;
-            buttonParent.localPosition = new Vector3(-3.47f + (1.75f * col), 1.5f - (0.45f * row), -200f);
-            buttonParent.localScale = new Vector3(0.55f, 0.55f, 1f);
+            if (isWitchSpelledGuess)
+            {
+                buttonParent.localPosition = new Vector3(0f, 0.4f, -200f);
+                buttonParent.localScale = new Vector3(0.75f, 0.75f, 1f);
+            }
+            else
+            {
+                buttonParent.localPosition = new Vector3(-3.47f + (1.75f * col), 1.5f - (0.45f * row), -200f);
+                buttonParent.localScale = new Vector3(0.55f, 0.55f, 1f);
+            }
             label.text = Cs(roleInfo.color, roleInfo.Name);
             label.alignment = TextAlignmentOptions.Center;
             label.transform.localPosition = new Vector3(0, 0, label.transform.localPosition.z);
@@ -453,7 +492,7 @@ public static class Guesser
             i[(int)team]++;
             ind++;
         }
-        guesserSelectRole(RoleType.Crewmate);
+        guesserSelectRole(isWitchSpelledGuess ? RoleType.Impostor : RoleType.Crewmate);
         ReloadPage();
     }
 
@@ -462,11 +501,19 @@ public static class Guesser
     {
         var dyingTarget = PlayerControl.LocalPlayer;
         var mainRoleInfo = RoleInfo.getRoleInfoForPlayer(target, true);
+        var isWitchSpelledGuess = Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer);
 
         if (__instance.state is MeetingHud.VoteStates.Discussion or MeetingHud.VoteStates.Results
             || target == null
-            || PlayerControl.LocalPlayer.IsDead()
-            || (HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) <= 0 && HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId))
+            || PlayerControl.LocalPlayer.IsDead())
+            return;
+
+        if (isWitchSpelledGuess)
+        {
+            if (Witch.GetSpelledGuessRemaining(PlayerControl.LocalPlayer.PlayerId) <= 0 || roleId != (byte)RoleId.Witch)
+                return;
+        }
+        else if ((HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) <= 0 && HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId))
             || (PlayerControl.LocalPlayer == Doomsayer.doomsayer && !Doomsayer.CanShoot))
             return;
 
@@ -533,7 +580,7 @@ public static class Guesser
             return;
         }
 
-        if (Specoality.specoality != null && PlayerControl.LocalPlayer == Specoality.specoality && Specoality.linearfunction > 0)
+        if (!isWitchSpelledGuess && Specoality.specoality != null && PlayerControl.LocalPlayer == Specoality.specoality && Specoality.linearfunction > 0)
         {
             if (Specoality.specoality.IsAlive() && target != dyingTarget)
             {
@@ -572,6 +619,24 @@ public static class Guesser
             return;
         }
 
+        if (isWitchSpelledGuess && dyingTarget == PlayerControl.LocalPlayer)
+        {
+            Witch.spelledGuessUsedThisMeeting.Add(PlayerControl.LocalPlayer.PlayerId);
+            __instance.playerStates.ForEach(x => x.gameObject.SetActive(true));
+            if (guesserUI != null && guesserUIExitButton != null) guesserUIExitButton.OnClick.Invoke();
+            else guesserUI?.gameObject?.Destroy();
+
+            foreach (var pva in __instance.playerStates)
+            {
+                pva.transform.FindChild("ShootButton")?.gameObject?.Destroy();
+            }
+
+            Coroutines.Start(showFlashCoroutine(Color.red, 1.25f, 0.33f));
+            SoundEffectsManager.Play("fail");
+            seedGuessChat(PlayerControl.LocalPlayer, target, roleId, true, "GuessChat.WitchSpelledMiss");
+            return;
+        }
+
         // Shoot player and send chat info if activated
         var writer = StartRPC(CustomRPC.GuesserShoot);
         writer.Write(PlayerControl.LocalPlayer.PlayerId);   // 猜测者
@@ -584,7 +649,7 @@ public static class Guesser
         // Reset the GUI
         __instance.playerStates.ForEach(x => x.gameObject.SetActive(true));
         guesserUI?.gameObject?.Destroy();
-        if (HandleGuesser.CanMultipleShots(dyingTarget))
+        if (!isWitchSpelledGuess && HandleGuesser.CanMultipleShots(dyingTarget))
         {
             foreach (var pva in __instance.playerStates)
             {
@@ -619,6 +684,11 @@ public static class Guesser
         if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("GuesserShoot", killerId, guessedTargetId);
 
         var dyingPartner = Akujo.otherLover(dyingTarget);
+        var isWitchSpelledShot = Witch.IsSpelledGuesserOverride(guesser)
+            && !Witch.spelledGuessUsedThisMeeting.Contains(killerId)
+            && guessedRoleId == (byte)RoleId.Witch;
+        if (isWitchSpelledShot)
+            Witch.spelledGuessUsedThisMeeting.Add(killerId);
 
         // Lawyer shouldn't be exiled with the client for guesses
         if (Lawyer.target != null && (dyingTarget == Lawyer.target || dyingPartner == Lawyer.target))
@@ -633,13 +703,13 @@ public static class Guesser
 
 
 
-        if (Thief.thief != null && Thief.thief.PlayerId == killerId && Thief.canStealWithGuess)
+        if (!isWitchSpelledShot && Thief.thief != null && Thief.thief.PlayerId == killerId && Thief.canStealWithGuess)
         {
             if (Thief.thief.IsAlive() && Thief.tiefCanKill(dyingTarget))
                 Thief.StealsRole(dyingTarget.PlayerId);
         }
 
-        if (Doomsayer.doomsayer != null && Doomsayer.doomsayer == guesser && Doomsayer.canGuess)
+        if (!isWitchSpelledShot && Doomsayer.doomsayer != null && Doomsayer.doomsayer == guesser && Doomsayer.canGuess)
         {
             if (Doomsayer.doomsayer.IsAlive() && guessedTargetId == dyingTargetId)
             {
@@ -732,7 +802,7 @@ public static class Guesser
             if (AmongUsClient.Instance.AmHost) MeetingHud.Instance.CheckForEndVoting();
         }
 
-        HandleGuesser.remainingShots(killerId, true);
+        if (!isWitchSpelledShot) HandleGuesser.remainingShots(killerId, true);
 
         if (FastDestroyableSingleton<HudManager>.Instance != null && guesser != null)
         {

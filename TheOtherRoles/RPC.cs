@@ -179,6 +179,7 @@ public enum CustomRPC : byte
     PlaceInfoTrap,
     TriggerInfoTrap,
     AurialRadiate,
+    WitchManipulateVote,
 }
 
 public static class RPCProcedure
@@ -1934,7 +1935,8 @@ public static class RPCProcedure
         var player = PlayerById(playerId);
         if (player == null) return;
         Witch.futureSpelled ??= new List<PlayerControl>();
-        Witch.futureSpelled.Add(player);
+        if (!Witch.futureSpelled.Any(x => x != null && x.PlayerId == player.PlayerId))
+            Witch.futureSpelled.Add(player);
         if (AmongUsClient.Instance.AmHost) GameDataManager.RecordEvent("WitchSpell", Witch.witch?.PlayerId, playerId);
     }
 
@@ -3152,6 +3154,16 @@ internal class RPCHandlerPatch
             case CustomRPC.AkujoSetUnifiedVote:
                 RPCProcedure.AkujoSetUnifiedVote(reader.ReadBoolean());
                 break;
+            case CustomRPC.WitchManipulateVote:
+            {
+                var witchId = reader.ReadByte();
+                var manipulateTargetId = reader.ReadByte();
+                var count = reader.ReadByte();
+                var spelledIds = new List<byte>(count);
+                for (int i = 0; i < count; i++) spelledIds.Add(reader.ReadByte());
+                Witch.HandleManipulateVote(witchId, manipulateTargetId, spelledIds);
+                break;
+            }
         }
 
         return false;

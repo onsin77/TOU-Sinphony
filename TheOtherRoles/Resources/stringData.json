@@ -3053,6 +3053,54 @@
         "0": "Pierce Dreamcatcher Shield (2x CD)",
         "13": "无视摄梦人保护（触发CD翻倍）"
     },
+    "witchBlockSpelledVote": {
+        "0": "Hexed Players Cannot Vote",
+        "13": "被下咒者无法投票"
+    },
+    "witchDeathRestoresVote": {
+        "0": "Hexed Players Can Vote If Witch Dies",
+        "13": "女巫会议死亡后被下咒者可继续投票"
+    },
+    "witchCanManipulateVote": {
+        "0": "Witch Can Manipulate Hexed Vote",
+        "13": "女巫可操纵被下咒者投票"
+    },
+    "witchManipulateShowTarget": {
+        "0": "Show Voted Target in Chat",
+        "13": "操纵投票展示被票者"
+    },
+    "witchSpelledGetsWitchGuesser": {
+        "0": "Hexed Players Gain One-Shot Witch Guess",
+        "13": "被下咒者获得一次猜女巫机会"
+    },
+    "Witch.ManipulateButton": {
+        "0": "Manipulate",
+        "13": "操纵"
+    },
+    "Witch.ManipulateButtonCancel": {
+        "0": "Cancel",
+        "13": "取消操纵"
+    },
+    "Witch.ManipulateChat.ShowTarget": {
+        "0": "Hexed player {0} was manipulated to vote for {1}",
+        "13": "被下咒者 {0} 被控制投票给了 {1}"
+    },
+    "Witch.ManipulateChat.HideTarget": {
+        "0": "Hexed player {0} was manipulated to cast a vote",
+        "13": "被下咒者 {0} 被控制进行了投票"
+    },
+    "Witch.VoteBlockedNotice": {
+        "0": "Hexed by Witch: Cannot vote",
+        "13": "你已被女巫下咒，无法投票"
+    },
+    "Witch.SpelledGuessLeft": {
+        "0": "Hexed: Can guess Witch ({0} left)",
+        "13": "被下咒：仅可猜测女巫（剩余 {0} 次）"
+    },
+    "GuessChat.WitchSpelledMiss": {
+        "0": "Wrong guess (no death)",
+        "13": "猜测错误（未死亡）"
+    },
     "TouTitle": {
         "0": "<color=#ff351f>TheOtherUs-Edited</color>",
         "13": "<color=#ff351f>我们的超多职业</color>"

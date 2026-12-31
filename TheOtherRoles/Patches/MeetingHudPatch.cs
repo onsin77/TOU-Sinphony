@@ -167,6 +167,8 @@ internal class MeetingHudPatch
 
     private static void populateButtonsPostfix(MeetingHud __instance)
     {
+        Witch.OnMeetingInitialize();
+
         // Add Swapper Buttons
         var addSwapperButtons = Swapper.swapper.IsAlive() && PlayerControl.LocalPlayer == Swapper.swapper
             && PlayerControl.LocalPlayer.CanUseMeetingAbility();
@@ -191,7 +193,9 @@ internal class MeetingHudPatch
                 var checkbox = UObject.Instantiate(template, playerVoteArea.transform, true);
                 checkbox.transform.position = template.transform.position;
                 checkbox.transform.localPosition = new Vector3(-0.95f, 0.03f, -1.3f);
-                if ((HandleGuesser.isGuesserGm && HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId)) || (Mimic.mimic?.PlayerId == PlayerControl.LocalPlayer.PlayerId))
+                if ((HandleGuesser.isGuesserGm && HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId))
+                    || (Mimic.mimic?.PlayerId == PlayerControl.LocalPlayer.PlayerId)
+                    || Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer))
                     checkbox.transform.localPosition = new Vector3(-0.5f, 0.03f, -1.3f);
                 var renderer = checkbox.GetComponent<SpriteRenderer>();
                 renderer.sprite = Swapper.spriteCheck;
@@ -258,7 +262,8 @@ internal class MeetingHudPatch
             })));
         }
 
-        var isGuesser = HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId);
+        var isWitchSpelledGuesser = Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer);
+        var isGuesser = isWitchSpelledGuesser || HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId);
 
         // Add overlay for spelled players
         if (Witch.witch != null && Witch.futureSpelled != null)
@@ -280,23 +285,26 @@ internal class MeetingHudPatch
         }
 
         // Add Guesser Buttons
-        var GuesserRemainingShots = HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId);
+        var GuesserRemainingShots = isWitchSpelledGuesser
+            ? Witch.GetSpelledGuessRemaining(PlayerControl.LocalPlayer.PlayerId)
+            : HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId);
 
         if (isGuesser
             && PlayerControl.LocalPlayer.IsAlive()
             && GuesserRemainingShots > 0
             && PlayerControl.LocalPlayer.CanUseMeetingAbility()
-            && (PlayerControl.LocalPlayer != WolfLord.Player
+            && (isWitchSpelledGuesser
+                || PlayerControl.LocalPlayer != WolfLord.Player
                 || !WolfLord.Revealed
                 || (WolfLord.Revealed && WolfLord.Killed)))
         {
-            Doomsayer.CanShoot = true;
+            if (!isWitchSpelledGuesser) Doomsayer.CanShoot = true;
             //int i = 0;
             foreach (var (pvae, i) in __instance.playerStates.Select((pvae, i) => (pvae, i)))
             {
                 if (pvae.AmDead || pvae.TargetPlayerId == PlayerControl.LocalPlayer.PlayerId) continue;
 
-                if (Eraser.eraser.IsAlive() && PlayerControl.LocalPlayer == Eraser.eraser)
+                if (!isWitchSpelledGuesser && Eraser.eraser.IsAlive() && PlayerControl.LocalPlayer == Eraser.eraser)
                 {
                     if (!Eraser.canEraseGuess && Eraser.alreadyErased.Any(x => x == pvae.TargetPlayerId))
                     {
@@ -326,12 +334,17 @@ internal class MeetingHudPatch
         if (__instance.state is not VoteStates.Voted and not VoteStates.NotVoted and not VoteStates.Discussion) return;
 
         var meetingInfoText = "";
-        int numGuesses = HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId)
-                       ? HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) : 0;
+        var isWitchSpelledGuesser = Witch.IsSpelledGuesserOverride(PlayerControl.LocalPlayer);
+        int numGuesses = isWitchSpelledGuesser
+                       ? Witch.GetSpelledGuessRemaining(PlayerControl.LocalPlayer.PlayerId)
+                       : (HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId)
+                           ? HandleGuesser.remainingShots(PlayerControl.LocalPlayer.PlayerId) : 0);
 
         if (numGuesses > 0)
         {
-            meetingInfoText = string.Format(GetString("guesserGuessesLeft"), numGuesses);
+            meetingInfoText = isWitchSpelledGuesser
+                ? Cs(Witch.color, string.Format(GetString("Witch.SpelledGuessLeft"), numGuesses))
+                : string.Format(GetString("guesserGuessesLeft"), numGuesses);
         }
 
         if (PlayerControl.LocalPlayer == Akujo.akujo && (Akujo.honmei == null || Akujo.keeps.Count < 1) && Akujo.timeLeft > 0)
@@ -378,6 +391,12 @@ internal class MeetingHudPatch
         {
             int timeLeft = (int)(Gaoler.selectionWindow - (DateTime.UtcNow - Gaoler.meetingStartTime).TotalSeconds);
             meetingInfoText = timeLeft > 0 ? string.Format(GetString("GaolerSelectTimeLeft"), timeLeft) : "";
+        }
+
+        if (Witch.IsVoteBlocked(PlayerControl.LocalPlayer) && !Witch.HasManipulatedVote(PlayerControl.LocalPlayer.PlayerId))
+        {
+            var blockedText = Cs(Witch.color, GetString("Witch.VoteBlockedNotice"));
+            meetingInfoText = meetingInfoText.IsNullOrWhiteSpace() ? blockedText : $"{blockedText}\n{meetingInfoText}";
         }
 
         __instance.TimerText.gameObject.SetActive(true);
@@ -480,7 +499,11 @@ internal class MeetingHudPatch
                     additionalVotes = Prosecutor.ProsecuteThisMeeting ? 15 : 1;
 
                 if (Mayor.mayor.IsAlive() && Mayor.mayor.PlayerId == playerVoteArea.TargetPlayerId)
+                {
                     additionalVotes = Mayor.GetVotes();
+                    if (additionalVotes <= 0 && Witch.HasManipulatedVote(playerVoteArea.TargetPlayerId))
+                        additionalVotes = 1;
+                }
 
                 if (Tiebreaker.tiebreaker.IsAlive() && Tiebreaker.tiebreaker.PlayerId == playerVoteArea.TargetPlayerId)
                     additionalVotes += 0.5f;
@@ -518,7 +541,11 @@ internal class MeetingHudPatch
 
         private static bool Prefix(MeetingHud __instance)
         {
-            if (!__instance.playerStates.Where(x => PlayerById(x.TargetPlayerId).CanUseMeetingAbility()).All(ps => ps.AmDead || ps.DidVote))
+            if (!__instance.playerStates.Where(x =>
+                {
+                    var voter = PlayerById(x.TargetPlayerId);
+                    return voter.CanUseMeetingAbility() && !Witch.IsVoteBlocked(voter);
+                }).All(ps => ps.AmDead || ps.DidVote))
                 return false;
 
             var behavior = IsEmergencyMeetings ? blockSkippingInEmergencyMeetings : blockSkippingInGeneralMeetings;
@@ -534,6 +561,10 @@ internal class MeetingHudPatch
                         break;
                     }
                 }
+
+                var voterPlayer = PlayerById(pva.TargetPlayerId);
+                if (Witch.IsVoteBlocked(voterPlayer) && !Witch.HasManipulatedVote(pva.TargetPlayerId))
+                    continue;
 
                 switch (behavior)
                 {
@@ -584,6 +615,16 @@ internal class MeetingHudPatch
                     }
                 }
 
+                bool isWitchBlockedUnmanipulated = Witch.IsVoteBlocked(player) && !Witch.HasManipulatedVote(pva.TargetPlayerId);
+                if (isWitchBlockedUnmanipulated)
+                {
+                    pva.VotedFor = 254;
+                }
+                else if (Witch.manipulatedVotes.TryGetValue(pva.TargetPlayerId, out var witchForcedTarget))
+                {
+                    pva.VotedFor = witchForcedTarget;
+                }
+
                 bool isPrisoner = Gaoler.IsPrisoner(player);
                 if (Mayor.mayor != null && Mayor.mayor.PlayerId == pva.TargetPlayerId && Mayor.Mode == Mayor.MayorMode.StoreVotes && isPrisoner)
                 {
@@ -600,7 +641,7 @@ internal class MeetingHudPatch
                     pva.VotedFor = 254;
                 }
 
-                if (Mayor.mayor != null && Mayor.mayor.PlayerId == pva.TargetPlayerId && Mayor.Mode == Mayor.MayorMode.StoreVotes && Mayor.CurrentVote == 0)
+                if (Mayor.mayor != null && Mayor.mayor.PlayerId == pva.TargetPlayerId && Mayor.Mode == Mayor.MayorMode.StoreVotes && Mayor.CurrentVote == 0 && !Witch.HasManipulatedVote(pva.TargetPlayerId))
                 {
                     pva.VotedFor = 254;
                 }
@@ -681,6 +722,32 @@ internal class MeetingHudPatch
 
             Prosecutor.ProsecuteThisMeeting = false;
             Prosecutor.StartProsecute = false;
+        }
+
+        public static void Postfix(MeetingHud __instance)
+        {
+            var local = PlayerControl.LocalPlayer;
+            if (local == null) return;
+            if (Witch.HasManipulatedVote(local.PlayerId))
+            {
+                foreach (var pva in __instance.playerStates)
+                {
+                    pva.ClearButtons();
+                    pva.voteComplete = true;
+                }
+                if (__instance.SkipVoteButton != null)
+                {
+                    __instance.SkipVoteButton.ClearButtons();
+                    __instance.SkipVoteButton.voteComplete = true;
+                    __instance.SkipVoteButton.gameObject.SetActive(false);
+                }
+                __instance.state = VoteStates.Voted;
+            }
+            else if (Witch.IsVoteBlocked(local))
+            {
+                if (__instance.SkipVoteButton != null)
+                    __instance.SkipVoteButton.gameObject.SetActive(false);
+            }
         }
     }
 
@@ -843,7 +910,7 @@ internal class MeetingHudPatch
         [HarmonyPatch(typeof(MeetingHud), nameof(MeetingHud.Confirm)), HarmonyPrefix]
         private static bool ConfirmFix(MeetingHud __instance)
         {
-            if (!PlayerControl.LocalPlayer.CanUseMeetingAbility()) return false;
+            if (!PlayerControl.LocalPlayer.CanUseMeetingAbility() || Witch.IsVoteBlocked(PlayerControl.LocalPlayer)) return false;
             return true;
         }
 
@@ -851,7 +918,7 @@ internal class MeetingHudPatch
         private static bool CastVoteFix(MeetingHud __instance, [HarmonyArgument(0)] byte srcPlayerId)
         {
             var voter = PlayerById(srcPlayerId);
-            if (!voter.CanUseMeetingAbility()) return false;
+            if (!voter.CanUseMeetingAbility() || Witch.IsVoteBlocked(voter)) return false;
             return true;
         }
     }
@@ -905,10 +972,11 @@ internal class MeetingHudPatch
     [HarmonyPatch(typeof(PlayerVoteArea), nameof(PlayerVoteArea.Select))]
     private class PlayerVoteAreaSelectPatch
     {
-        private static bool Prefix(MeetingHud __instance)
+        private static bool Prefix()
         {
-            return !(PlayerControl.LocalPlayer != null && HandleGuesser.isGuesser(PlayerControl.LocalPlayer.PlayerId) &&
-                     Guesser.guesserUI != null);
+            if (PlayerControl.LocalPlayer != null && (Guesser.guesserUI != null || Witch.isSelectingManipulateTarget || Witch.IsVoteBlocked(PlayerControl.LocalPlayer)))
+                return false;
+            return true;
         }
     }
 
@@ -1159,6 +1227,7 @@ internal class MeetingHudPatch
             Gaoler.hasSelectedThisMeeting = false;
             Gaoler.currentPrisoner = null;
             Gaoler.endMeetingSelection = false;
+            Witch.OnMeetingEnd();
             Message("Destroy", "Meeting");
             CustomObject.EndMeeting(__instance);
         }

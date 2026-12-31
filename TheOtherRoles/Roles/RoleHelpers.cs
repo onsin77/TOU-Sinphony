@@ -48,6 +48,7 @@ public enum RoleId
     Gunsmith,
     Berserker,
     Gaoler,
+    Viper,
 
     Survivor = 50,
     Amnisiac,
@@ -621,6 +622,10 @@ public static class RoleHelpers
     public static bool CheckMurderPlayer(PlayerControl killer, PlayerControl target)
     {
         if (killer == null || target == null) return false;
+        var isViper = killer == Viper.Player;
+        var viperBypassedDefense = false;
+        if (isViper) Viper.ClearPendingDoubleCooldown();
+
         if (killer == target) return true;
         if (IsHideNSeek) return true;
         // Block impostor not fully grown mini kill
@@ -630,10 +635,17 @@ public static class RoleHelpers
             return false;
         }
 
-        if (CheckUseAbility(killer, target))
+        if (Veteran.veteran == target && Veteran.alertActive)
         {
-            RecordMurderBlockedLocal(killer, target, RoleId.Veteran);
-            return false;
+            if (isViper && Viper.ignoreVeteran)
+            {
+                viperBypassedDefense = true;
+            }
+            else if (CheckUseAbility(killer, target))
+            {
+                RecordMurderBlockedLocal(killer, target, RoleId.Veteran);
+                return false;
+            }
         }
 
         // Handle first kill attempt
@@ -671,24 +683,38 @@ public static class RoleHelpers
 
         if (Medic.medic.IsAlive() && Medic.shielded != null && Medic.shielded == target)
         {
-            var writer = StartRPC(CustomRPC.ShieldedMurderAttempt);
-            writer.Write(killer.PlayerId);
-            writer.Write(target.PlayerId);
-            writer.EndRPC();
-            RPCProcedure.shieldedMurderAttempt(killer.PlayerId, target.PlayerId);
+            if (isViper && Viper.ignoreMedic)
+            {
+                viperBypassedDefense = true;
+            }
+            else
+            {
+                var writer = StartRPC(CustomRPC.ShieldedMurderAttempt);
+                writer.Write(killer.PlayerId);
+                writer.Write(target.PlayerId);
+                writer.EndRPC();
+                RPCProcedure.shieldedMurderAttempt(killer.PlayerId, target.PlayerId);
 
-            CustomButton.SetKillTimer();
-            target.ShowFailedMurder();
-            return false;
+                CustomButton.SetKillTimer();
+                target.ShowFailedMurder();
+                return false;
+            }
         }
 
         if (Dreamcatcher.Player.IsAlive() && Dreamcatcher.Dreamed == target && !Dreamcatcher.ShieldUsed)
         {
-            CustomButton.SetKillTimer();
-            target.ShowFailedMurder();
-            if (Dreamcatcher.DreamShieldOnce) Dreamcatcher.ShieldUsed = true;
-            RecordMurderBlockedLocal(killer, target, RoleId.Dreamcatcher);
-            return false;
+            if (isViper && Viper.ignoreDreamcatcher)
+            {
+                viperBypassedDefense = true;
+            }
+            else
+            {
+                CustomButton.SetKillTimer();
+                target.ShowFailedMurder();
+                if (Dreamcatcher.DreamShieldOnce) Dreamcatcher.ShieldUsed = true;
+                RecordMurderBlockedLocal(killer, target, RoleId.Dreamcatcher);
+                return false;
+            }
         }
 
         if (Survivor.Player != null && Survivor.Player.Any(x => x.PlayerId == target.PlayerId) && Survivor.VestActive(target.PlayerId))
@@ -719,6 +745,7 @@ public static class RoleHelpers
             KillTrap.ClearAllTraps(killer, false);
         }
 
+        if (isViper) Viper.SetPendingDoubleCooldown(viperBypassedDefense);
         return true;
     }
 
@@ -828,6 +855,7 @@ public static class RoleHelpers
             { RoleId.Gunsmith, CustomOptionHolder.gunsmithSpawnRate.GetSelection() },
             { RoleId.Berserker, CustomOptionHolder.berserkerSpawnRate.GetSelection() },
             { RoleId.Gaoler,CustomOptionHolder.gaolerSpawnRate.GetSelection() },
+            { RoleId.Viper, CustomOptionHolder.viperSpawnRate.GetSelection() },
 
             { RoleId.Akujo, CustomOptionHolder.akujoSpawnRate.GetSelection() },
             { RoleId.Amnisiac, CustomOptionHolder.amnisiacSpawnRate.GetSelection() },
@@ -970,6 +998,7 @@ public static class RoleHelpers
         TrapperPlus.ClearAndReload();
         Aurial.ClearAndReload();
         Gaoler.ClearAndReload();
+        Viper.ClearAndReload();
 
         // Modifier
         Assassin.clearAndReload();

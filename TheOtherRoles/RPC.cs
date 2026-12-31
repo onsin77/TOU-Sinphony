@@ -564,6 +564,10 @@ public static class RPCProcedure
             case RoleId.Gaoler:
                 Gaoler.Player = player;
                 break;
+            case RoleId.Viper:
+                Viper.Player = player;
+                Viper.ClearPendingDoubleCooldown();
+                break;
             default:
                 Warn("Unknown role ID: " + roleId, "SetRole");
                 break;
@@ -874,6 +878,9 @@ public static class RPCProcedure
                 break;
             case RoleId.Grenadier:
                 if (reset) Grenadier.clearAndReload();
+                break;
+            case RoleId.Viper:
+                if (reset) Viper.ClearAndReload();
                 break;
 
             case RoleId.Amnisiac:
@@ -1710,6 +1717,7 @@ public static class RPCProcedure
         if (player == Gunsmith.Player) Gunsmith.ClearAndReload();
         if (player == Berserker.Player) Berserker.ClearAndReload();
         if (player == Gaoler.Player) Gaoler.ClearAndReload();
+        if (player == Viper.Player) Viper.ClearAndReload();
 
         // Other roles
         Jester.Player.RemoveAll(x => x.PlayerId == player.PlayerId);

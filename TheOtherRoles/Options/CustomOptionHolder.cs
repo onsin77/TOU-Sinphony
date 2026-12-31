@@ -290,6 +290,16 @@ public class CustomOptionHolder
     public static CustomOption gaolerCanPassMapAfterDeath;
     public static CustomOption gaolerCanJailSamePlayerConsecutively;
 
+    public static CustomOption viperSpawnRate;
+    public static CustomOption viperDissolveTime;
+    public static CustomOption viperExtraCooldown;
+    public static CustomOption viperIgnoreBait;
+    public static CustomOption viperIgnoreVip;
+    public static CustomOption viperIgnoreBloody;
+    public static CustomOption viperIgnoreVeteran;
+    public static CustomOption viperIgnoreMedic;
+    public static CustomOption viperIgnoreDreamcatcher;
+
     public static CustomOption survivorSpawnRate;
     public static CustomOption survivorVestEnable;
     public static CustomOption survivorVestNumber;
@@ -1240,6 +1250,16 @@ public class CustomOptionHolder
         gaolerMaxUses = Create(103802, Types.Impostor, "gaolerMaxUses", 2f, 1f, 5f, 1f, gaolerSpawnRate);
         gaolerCanPassMapAfterDeath = Create(103803, Types.Impostor, "gaolerCanPassMapAfterDeath", false, gaolerSpawnRate);
         gaolerCanJailSamePlayerConsecutively = Create(103804, Types.Impostor, "gaolerCanJailSamePlayerConsecutively", false, gaolerSpawnRate);
+
+        viperSpawnRate = CreateRoleOption(103900, Types.Impostor, Cs(Viper.color, "Viper"), rates, RoleId.Viper, null, true);
+        viperDissolveTime = Create(103901, Types.Impostor, "viperDissolveTime", 15f, 1f, 60f, 1f, viperSpawnRate, format: "unitSeconds");
+        viperExtraCooldown = Create(103902, Types.Impostor, "viperExtraCooldown", 5f, 0f, 30f, 1f, viperSpawnRate, format: "unitSeconds");
+        viperIgnoreBait = Create(103903, Types.Impostor, "viperIgnoreBait", true, viperSpawnRate);
+        viperIgnoreVip = Create(103904, Types.Impostor, "viperIgnoreVip", true, viperSpawnRate);
+        viperIgnoreBloody = Create(103905, Types.Impostor, "viperIgnoreBloody", true, viperSpawnRate);
+        viperIgnoreVeteran = Create(103906, Types.Impostor, "viperIgnoreVeteran", true, viperSpawnRate);
+        viperIgnoreMedic = Create(103907, Types.Impostor, "viperIgnoreMedic", true, viperSpawnRate);
+        viperIgnoreDreamcatcher = Create(103908, Types.Impostor, "viperIgnoreDreamcatcher", true, viperSpawnRate);
 
         //-------------------------- Neutral Options 200000 -------------------------- //
 

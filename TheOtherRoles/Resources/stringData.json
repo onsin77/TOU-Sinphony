@@ -3021,6 +3021,38 @@
         "0": "Trap Radius",
         "13": "陷阱半径"
     },
+    "viperDissolveTime": {
+        "0": "Body Dissolve Time",
+        "13": "尸体溶解时间"
+    },
+    "viperExtraCooldown": {
+        "0": "Extra Kill Cooldown",
+        "13": "额外击杀冷却"
+    },
+    "viperIgnoreBait": {
+        "0": "Ignore Bait",
+        "13": "无视诱饵效果"
+    },
+    "viperIgnoreVip": {
+        "0": "Ignore VIP",
+        "13": "无视VIP效果"
+    },
+    "viperIgnoreBloody": {
+        "0": "Ignore Bloody",
+        "13": "无视溅血者效果"
+    },
+    "viperIgnoreVeteran": {
+        "0": "Pierce Veteran Alert (2x CD)",
+        "13": "无视老兵警戒（触发CD翻倍）"
+    },
+    "viperIgnoreMedic": {
+        "0": "Pierce Medic Shield (2x CD)",
+        "13": "无视法医护盾（触发CD翻倍）"
+    },
+    "viperIgnoreDreamcatcher": {
+        "0": "Pierce Dreamcatcher Shield (2x CD)",
+        "13": "无视摄梦人保护（触发CD翻倍）"
+    },
     "TouTitle": {
         "0": "<color=#ff351f>TheOtherUs-Edited</color>",
         "13": "<color=#ff351f>我们的超多职业</color>"
@@ -6386,6 +6418,18 @@
         "0": "Place hidden information traps and receive an anonymous role report.",
         "13": "放置信息陷阱，并获得匿名职业报告。"
     },
+    "Viper": {
+        "0": "Viper",
+        "13": "毒蛇"
+    },
+    "ViperIntroDesc": {
+        "0": "Dissolve bodies in acid and leave no trace.",
+        "13": "用酸液溶解尸体，抹除一切痕迹。"
+    },
+    "ViperShortDesc": {
+        "0": "Dissolve corpses after killing and pierce selected protections.",
+        "13": "击杀后用酸液溶解尸体，可无视部分保护与副职业效果。"
+    },
     "ImpostorFullDesc": {
         "0": "An ordinary Imposter, deadly but otherwise unassuming.",
         "13": "哈哈~白板红狼!"
@@ -6875,5 +6919,9 @@
     "TrapperPlusFullDesc": {
         "0": "The Trapper places hidden information traps. Players who remain inside long enough are recorded once per round. At the next meeting, the Trapper receives a shuffled anonymous list of their roles if enough players were recorded.",
         "13": "陷阱师可放置隐藏的信息陷阱。玩家在范围内停留足够久后，每轮会被记录一次。若记录人数达到要求，下一次会议将收到随机排序且不含身份的职业列表。"
+    },
+    "ViperFullDesc": {
+        "0": "An Impostor who kills with corrosive acid.\nKilled bodies gradually dissolve in acid over the configured duration until they vanish completely (still reportable before dissolving finishes).\nInnate kill cooldown is slower than normal Impostors (first kill of each round is unaffected).\nCan be configured to ignore Bait, VIP, and Bloody triggers, and to pierce active Veteran alert, Medic shield, and Dreamcatcher protection at the cost of doubling that kill's cooldown.",
+        "13": "使用强酸行凶的伪装者。\n【酸液溶解】击杀目标后，尸体会在设定的时间内分阶段逐渐溶解直至彻底消失（完全溶解前仍可被报告，溶解完毕后同时隐藏死者宠物）。\n【基础冷却】毒蛇的击杀冷却天生比普通伪装者更长（默认+5秒，但每回合第一刀不受影响）。\n【无视特性】可分别配置：刀诱饵、VIP、溅血者时不触发其副职业效果；刀开启警戒的老兵、法医护盾或摄梦人保护对象时可直接无视保护击杀，但触发无视保护后本次击杀冷却翻倍。"
     }
 }

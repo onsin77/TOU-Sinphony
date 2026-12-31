@@ -444,6 +444,7 @@ public static class MurderPlayerPatch
                 DestroyableSingleton<HudManager>.Instance.KillOverlay.ShowKillAnimation(__instance.Data, target.Data);
             }
 
+            if (__instance == Viper.Player) Viper.ClearPendingDoubleCooldown();
             return false;
         }
 
@@ -489,7 +490,7 @@ public static class MurderPlayerPatch
         Avenger.OnPlayerDeath(__instance, target);
 
         // Bait
-        if (Bait.bait.Any(x => x.PlayerId == target.PlayerId))
+        if (Bait.bait.Any(x => x.PlayerId == target.PlayerId) && !(__instance == Viper.Player && Viper.ignoreBait))
         {
             var reportDelay = (float)rnd.NextDouble(Bait.reportDelayMin, Bait.reportDelayMax);
             reportDelay = Math.Max(reportDelay, 0.12f);
@@ -507,7 +508,7 @@ public static class MurderPlayerPatch
                 showFlash(new Color(204f / 255f, 102f / 255f, 0f / 255f));
         }
 
-        if (Bloody.bloody.Any(x => x.PlayerId == target.PlayerId))
+        if (Bloody.bloody.Any(x => x.PlayerId == target.PlayerId) && !(__instance == Viper.Player && Viper.ignoreBloody))
         {
             Bloodytrail.StartBloodTrail(__instance, target);
         }
@@ -634,6 +635,14 @@ public static class MurderPlayerPatch
             __instance.SetKillTimer(Gunsmith.KillCooldown);
         }
 
+        // Viper cooldown: innate extra cooldown after killing (first kill per round unaffected), doubled if bypassing defense
+        if (Viper.Player != null && __instance == Viper.Player && __instance != target && PlayerControl.LocalPlayer == __instance)
+        {
+            var cooldown = ModOption.KillCooldown + Viper.extraCooldown;
+            if (Viper.ConsumeDoubleCooldown()) cooldown *= 2f;
+            __instance.SetKillTimer(cooldown);
+        }
+
         // Cleaner Button Sync
         if (Cleaner.cleaner != null && PlayerControl.LocalPlayer == Cleaner.cleaner &&
             __instance == Cleaner.cleaner && HudManagerStartPatch.cleanerCleanButton != null)
@@ -673,7 +682,7 @@ public static class MurderPlayerPatch
         }
 
         // VIP Modifier
-        if (Vip.vip.FindAll(x => x.PlayerId == target.PlayerId).Count > 0)
+        if (Vip.vip.FindAll(x => x.PlayerId == target.PlayerId).Count > 0 && !(__instance == Viper.Player && Viper.ignoreVip))
         {
             var role = RoleInfo.getRoleInfoForPlayer(target, false, false).FirstOrDefault();
 
@@ -749,6 +758,13 @@ internal class KillAnimationMoveNextPatch
             foreach (var db in array.Where(x => x.ParentId == Target.PlayerId))
             {
                 if (!Showblood) db.bloodSplatter.color = Color.clear;
+
+                if (Viper.Player != null && Source != null && Source.PlayerId == Viper.Player.PlayerId && Source.PlayerId != Target.PlayerId)
+                {
+                    if (!ViperDissolveBody.HasFor(db))
+                        _ = new ViperDissolveBody(Source, Target, db, Viper.dissolveTime);
+                    continue;
+                }
 
                 if (Professional.Player.IsAlive() && Source.PlayerId == Professional.Player.PlayerId)
                 {
@@ -949,6 +965,11 @@ public static class DisconnectPatch
 
             if (wasTrapperPlus && player == TrapperPlus.Player) TrapperPlus.clearAndReload();
             if (wasAurial && player == Aurial.aurial) Aurial.clearAndReload();
+            if (player == Viper.Player)
+            {
+                Viper.Player = null;
+                Viper.ClearPendingDoubleCooldown();
+            }
         }
 
         if (InGame)

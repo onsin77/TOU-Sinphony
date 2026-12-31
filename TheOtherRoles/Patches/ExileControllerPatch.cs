@@ -676,9 +676,10 @@ internal class ExileControllerWrapUpPatch
         AntiTeleport.setPosition();
         // Reset custom button timers where necessary
         CustomButton.OnMeetingEnd();
-        // 新行动轮开始：重置陷阱师与灵光师的主机端限流计时
+        // 新行动轮开始：重置陷阱师与灵光师的主机端限流计时，并恢复毒蛇隐藏的宠物与冷却状态
         Aurial.BeginActionRoundCooldowns();
         TrapperPlus.BeginActionRoundCooldowns();
+        Viper.OnRoundStart();
     }
 
     [HarmonyPatch(typeof(ExileController), nameof(ExileController.WrapUp))]

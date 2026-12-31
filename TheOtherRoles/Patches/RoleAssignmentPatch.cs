@@ -131,6 +131,7 @@ internal class RoleManagerSelectRolesPatch
         impSettings.Add((byte)RoleId.Gunsmith, CustomOptionHolder.gunsmithSpawnRate.GetSelection());
         impSettings.Add((byte)RoleId.Berserker, CustomOptionHolder.berserkerSpawnRate.GetSelection());
         impSettings.Add((byte)RoleId.Gaoler, CustomOptionHolder.gaolerSpawnRate.GetSelection());
+        impSettings.Add((byte)RoleId.Viper, CustomOptionHolder.viperSpawnRate.GetSelection());
 
         neutralSettings.Add((byte)RoleId.Survivor, CustomOptionHolder.survivorSpawnRate.GetSelection());
         //neutralSettings.Add((byte)RoleId.Pursuer, CustomOptionHolder.pursuerSpawnRate.getSelection());
@@ -861,7 +862,7 @@ internal class RoleManagerSelectRolesPatch
 
         if (modifiers.Contains(RoleId.ProfessionalModifier))
         {
-            var LPlayerList = impPlayer.RemoveAll(x => x == Berserker.Player || x == Gambler.gambler || x == EvilTrapper.evilTrapper || x == BountyHunter.bountyHunter);
+            var LPlayerList = impPlayer.RemoveAll(x => x == Berserker.Player || x == Gambler.gambler || x == EvilTrapper.evilTrapper || x == BountyHunter.bountyHunter || x == Viper.Player);
             playerId = setModifierToRandomPlayer((byte)RoleId.ProfessionalModifier, impPlayer);
             impPlayer.RemoveAll(x => x.PlayerId == playerId);
             playerList.RemoveAll(x => x.PlayerId == playerId);

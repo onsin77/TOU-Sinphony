@@ -748,22 +748,11 @@ internal class GameOptionsDataPatch
         var options = CustomOption.Options.Where(o => o.Type == type && o.IsEnbaled());
         if (GuesserGM.Enabled)
         {
-            if (type == CustomOptionType.General) options = CustomOption.Options.Where(o => o.Type == type || (o.Type == CustomOptionType.Guesser && !o.IsText));
+            if (type == CustomOptionType.General) options = CustomOption.Options.Where(o => o.Type == type || o.Type == CustomOptionType.Guesser);
         }
         else if (ModOption.GameMode is CustomGameModes.Classic or CustomGameModes.Anonymous)
         {
-            if (type == CustomOptionType.General)
-            {
-                options = options.Concat(new[]
-                {
-                    GuesserGM.guesserCanGuessPortalmaker,
-                    GuesserGM.guesserCanGuessSecurityGuard,
-                }.Where(o => o != null && o.IsEnbaled()));
-            }
-            else
-            {
-                options = options.Where(x => !(x.Type == CustomOptionType.Guesser));
-            }
+            options = options.Where(x => !(x.Type == CustomOptionType.Guesser));
         }
 
         foreach (var option in options)

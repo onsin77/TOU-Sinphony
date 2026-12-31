@@ -10,7 +10,6 @@ public static class Portalmaker
     public static bool logOnlyHasColors;
     public static bool logShowsTime;
     public static bool canPortalFromAnywhere;
-    public static bool canBeGuessed;
 
     public static Sprite placePortalButtonSprite = new ResourceSprite("PlacePortalButton.png");
     public static Sprite usePortalButtonSprite = new ResourceSprite("UsePortalButton.png");
@@ -23,6 +22,5 @@ public static class Portalmaker
         logOnlyHasColors = CustomOptionHolder.portalmakerLogOnlyColorType.GetBool();
         logShowsTime = CustomOptionHolder.portalmakerLogHasTime.GetBool();
         canPortalFromAnywhere = CustomOptionHolder.portalmakerCanPortalFromAnywhere.GetBool();
-        canBeGuessed = Mode.GuesserGM.guesserCanGuessPortalmaker.GetBool();
     }
 }

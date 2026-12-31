@@ -44,6 +44,13 @@ public static class Viper
         hiddenPetPlayerIds.Add(victim.PlayerId);
     }
 
+    public static void RestoreHiddenPet(PlayerControl player)
+    {
+        if (player == null || !hiddenPetPlayerIds.Remove(player.PlayerId)) return;
+        if (player.cosmetics?.CurrentPet != null)
+            player.cosmetics.CurrentPet.gameObject.SetActive(true);
+    }
+
     public static void RestoreHiddenPets()
     {
         if (hiddenPetPlayerIds.Count == 0) return;

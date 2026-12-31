@@ -118,7 +118,51 @@ public static class Witch
         return list;
     }
 
-    public static bool HasManipulatedVote(byte playerId) => manipulatedVotes.ContainsKey(playerId);
+    public static bool HasManipulatedVote(byte playerId) => TryGetActiveManipulatedVote(playerId, out _);
+
+    public static bool TryGetActiveManipulatedVote(byte playerId, out byte targetId)
+    {
+        if (!manipulatedVotes.TryGetValue(playerId, out targetId)) return false;
+        var target = PlayerById(targetId);
+        if (target == null || target.IsDead())
+        {
+            manipulatedVotes.Remove(playerId);
+            targetId = byte.MaxValue;
+            return false;
+        }
+        return true;
+    }
+
+    public static void OnPlayerDisconnected(byte playerId)
+    {
+        manipulatedVotes.Remove(playerId);
+        var keysToRemove = manipulatedVotes.Where(kv => kv.Value == playerId).Select(kv => kv.Key).ToList();
+        foreach (var k in keysToRemove) manipulatedVotes.Remove(k);
+
+        if (!InMeeting || MeetingHud.Instance == null) return;
+
+        if (witch != null && witch.PlayerId == playerId)
+            ClearManipulateUI(MeetingHud.Instance);
+
+        if (MeetingHud.Instance.playerStates != null)
+        {
+            foreach (var pva in MeetingHud.Instance.playerStates)
+            {
+                if (pva.TargetPlayerId != playerId) continue;
+                var manipIcon = pva.transform.FindChild("WitchManipulateIcon");
+                if (manipIcon != null) UObject.Destroy(manipIcon.gameObject);
+                var shootBtn = pva.transform.FindChild("ShootButton");
+                if (shootBtn != null) UObject.Destroy(shootBtn.gameObject);
+            }
+        }
+
+        if (PlayerControl.LocalPlayer == witch
+            && (ManipulateButton != null || isSelectingManipulateTarget)
+            && !CanShowManipulateButton())
+        {
+            ClearManipulateUI(MeetingHud.Instance);
+        }
+    }
 
     /// <summary>
     /// 更新1：该玩家在当前会议是否因女巫诅咒而被禁止投票（若女巫已死且开启死亡恢复投票，则返回 false）。
@@ -203,7 +247,7 @@ public static class Witch
         if (witch == null || witch.PlayerId != witchId) return;
 
         var meeting = MeetingHud.Instance;
-        if (meeting == null || meeting.state is MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding) return;
+        if (meeting == null || meeting.state is MeetingHud.VoteStates.Animating or MeetingHud.VoteStates.Discussion or MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding) return;
 
         var target = PlayerById(targetId);
         if (target == null || target.IsDead()) return;
@@ -278,9 +322,10 @@ public static class Witch
 
     private static void ToggleManipulateMode(MeetingHud __instance)
     {
+        if (Guesser.guesserUI != null) return;
         foreach (var p in __instance.playerStates) p.ClearButtons();
         __instance.SkipVoteButton?.ClearButtons();
-        if (__instance.state is MeetingHud.VoteStates.Discussion or MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding
+        if (__instance.state is MeetingHud.VoteStates.Animating or MeetingHud.VoteStates.Discussion or MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding
             || witch.IsDead()
             || hasUsedManipulate)
             return;
@@ -332,8 +377,9 @@ public static class Witch
 
     private static void ManipulateTargetOnClick(PlayerVoteArea targetPva, MeetingHud __instance)
     {
+        if (Guesser.guesserUI != null) return;
         if (witch.IsDead() || hasUsedManipulate || !blockSpelledVote || !canManipulateVote) return;
-        if (__instance.state is MeetingHud.VoteStates.Discussion or MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding) return;
+        if (__instance.state is MeetingHud.VoteStates.Animating or MeetingHud.VoteStates.Discussion or MeetingHud.VoteStates.Results or MeetingHud.VoteStates.Proceeding) return;
 
         if (Gaoler.IsPrisoner(witch))
         {
@@ -397,6 +443,7 @@ public static class Witch
             ManipulateButtonParent = meetingExtraButtonParent.gameObject;
 
             var meetingExtraButton = UObject.Instantiate(buttonTemplate, meetingExtraButtonParent);
+            meetingExtraButton.FindChild("ControllerHighlight")?.gameObject.SetActive(false);
             ManipulateButton = meetingExtraButton.gameObject;
 
             UObject.Instantiate(maskTemplate, meetingExtraButtonParent);
@@ -417,7 +464,7 @@ public static class Witch
             ManipulateButtonLabel.text = Cs(color, GetString("Witch.ManipulateButton"));
 
             var passiveButton = meetingExtraButton.GetComponent<PassiveButton>();
-            passiveButton.OnClick.RemoveAllListeners();
+            passiveButton.OnClick = new UnityEngine.UI.Button.ButtonClickedEvent();
             passiveButton.OnClick.AddListener((Action)(() => ToggleManipulateMode(__instance)));
 
             meetingExtraButtonParent.gameObject.SetActive(false);
@@ -442,6 +489,7 @@ public static class Witch
             else if (wasLocalVoteBlockedLastFrame)
             {
                 if (local != null && local.IsAlive()
+                    && local.CanUseMeetingAbility()
                     && __instance.state is MeetingHud.VoteStates.NotVoted or MeetingHud.VoteStates.Discussion
                     && !HasManipulatedVote(local.PlayerId))
                 {

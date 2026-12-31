@@ -86,6 +86,7 @@ public static class Guesser
 
         Transform PhoneUI = UObject.FindObjectsOfType<Transform>().FirstOrDefault(x => x.name == "PhoneUI");
         Transform container = UObject.Instantiate(PhoneUI, __instance.transform);
+        container.Find("WitchManipulateButtonParent")?.gameObject?.Destroy();
         container.transform.localPosition = new Vector3(0, 0, -5f);
         guesserUI = container.gameObject;
         container.transform.localScale *= 0.75f;
@@ -140,7 +141,7 @@ public static class Guesser
             Teamlabel.transform.localPosition = new Vector3(0, 0, Teamlabel.transform.localPosition.z);
             Teamlabel.transform.localScale *= 1.6f;
             Teamlabel.autoSizeTextContainer = true;
-            Teambutton.GetComponent<PassiveButton>().OnClick.RemoveAllListeners();
+            Teambutton.GetComponent<PassiveButton>().OnClick = new UnityEngine.UI.Button.ButtonClickedEvent();
         }
         else
         {
@@ -613,6 +614,7 @@ public static class Guesser
 
         if (Gaoler.IsPrisoner(PlayerControl.LocalPlayer))
         {
+            if (isWitchSpelledGuess) Witch.spelledGuessUsedThisMeeting.Add(PlayerControl.LocalPlayer.PlayerId);
             Coroutines.Start(showFlashCoroutine(Color.gray, 1f, 0.5f));
             if (__instance != null)
             {

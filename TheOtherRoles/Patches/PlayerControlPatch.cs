@@ -217,6 +217,7 @@ internal class PlayerControlRevivePatch
     public static void Postfix(PlayerControl __instance)
     {
         Imitator.NotifyPlayerRevived(__instance.PlayerId);
+        Viper.RestoreHiddenPet(__instance);
 
         if (__instance?.AmOwner == true)
         {
@@ -970,6 +971,7 @@ public static class DisconnectPatch
                 Viper.Player = null;
                 Viper.ClearPendingDoubleCooldown();
             }
+            Witch.OnPlayerDisconnected(player.PlayerId);
         }
 
         if (InGame)

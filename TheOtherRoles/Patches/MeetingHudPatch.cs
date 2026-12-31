@@ -468,7 +468,10 @@ internal class MeetingHudPatch
             if (Prosecutor.prosecutor.IsAlive() && Prosecutor.prosecutor.PlayerId == voterId)
                 weight = Prosecutor.ProsecuteThisMeeting ? 15f : 1f;
             if (Mayor.mayor.IsAlive() && Mayor.mayor.PlayerId == voterId)
+            {
                 weight = Mayor.GetVotes();
+                if (weight <= 0f && Witch.HasManipulatedVote(voterId)) weight = 1f;
+            }
             if (Tiebreaker.tiebreaker.IsAlive() && Tiebreaker.tiebreaker.PlayerId == voterId)
                 weight += 0.5f;
             if (Prosecutor.prosecutor.IsAlive() && Prosecutor.ProsecuteThisMeeting && Prosecutor.prosecutor.PlayerId != voterId)
@@ -620,7 +623,7 @@ internal class MeetingHudPatch
                 {
                     pva.VotedFor = 254;
                 }
-                else if (Witch.manipulatedVotes.TryGetValue(pva.TargetPlayerId, out var witchForcedTarget))
+                else if (Witch.TryGetActiveManipulatedVote(pva.TargetPlayerId, out var witchForcedTarget))
                 {
                     pva.VotedFor = witchForcedTarget;
                 }
@@ -881,7 +884,9 @@ internal class MeetingHudPatch
 
                         if (Mayor.mayor.IsAlive() && voterState.VoterId == Mayor.mayor.PlayerId)
                         {
-                            if (mayorVotesDisplayed >= Mayor.GetVotes())
+                            var mayorVotes = Mayor.GetVotes();
+                            if (mayorVotes <= 0 && Witch.HasManipulatedVote(voterState.VoterId)) mayorVotes = 1;
+                            if (mayorVotesDisplayed >= mayorVotes)
                             {
                                 mayorVotesDisplayed = 0;
                                 continue;

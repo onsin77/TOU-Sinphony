@@ -8,6 +8,7 @@ namespace TheOtherRoles.Patches;
 public static class PlayerControlFixedUpdatePatch
 {
     private static bool mushroomSaboWasActive;
+    internal static bool IsTickingKillTimer;
 
     public static PlayerControl SetTarget(bool onlyCrew = false,
         bool inVented = false,
@@ -162,8 +163,14 @@ public static class PlayerControlFixedUpdatePatch
         mushroomSaboWasActive = false;
     }
 
+    public static void Prefix(PlayerControl __instance)
+    {
+        if (__instance == PlayerControl.LocalPlayer) IsTickingKillTimer = true;
+    }
+
     public static void Postfix(PlayerControl __instance)
     {
+        IsTickingKillTimer = false;
         if (!InGame || IsHideNSeek) return;
 
         // Mini and Morphling shrink
@@ -186,6 +193,11 @@ public static class PlayerControlFixedUpdatePatch
             // Chameleon (invis stuff, timers)
             Chameleon.update();
         }
+    }
+
+    public static void Finalizer()
+    {
+        IsTickingKillTimer = false;
     }
 }
 
@@ -732,13 +744,25 @@ public static class MurderPlayerPatch
 [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.SetKillTimer))]
 internal class PlayerControlSetCoolDownPatch
 {
+    private static float currentMaxTimer = 1f;
+
     public static bool Prefix(PlayerControl __instance, [HarmonyArgument(0)] float time)
     {
         if (GameOptionsManager.Instance.currentGameOptions.GameMode == GameModes.HideNSeek) return true;
 
-        __instance.killTimer = GetModifiedKillCooldown(time);
-        float maxTimer = Mathf.Max(GetModifiedKillCooldown(ModOption.KillCooldown), __instance.killTimer, 1f);
-        FastDestroyableSingleton<HudManager>.Instance.KillButton.SetCoolDown(__instance.killTimer, maxTimer);
+        if (PlayerControlFixedUpdatePatch.IsTickingKillTimer)
+        {
+            __instance.killTimer = Mathf.Max(0f, time);
+        }
+        else
+        {
+            __instance.killTimer = GetModifiedKillCooldown(time);
+            currentMaxTimer = Mathf.Max(GetModifiedKillCooldown(ModOption.KillCooldown), __instance.killTimer, 1f);
+        }
+
+        FastDestroyableSingleton<HudManager>.Instance.KillButton.SetCoolDown(
+            __instance.killTimer,
+            Mathf.Max(currentMaxTimer, __instance.killTimer, 1f));
         return false;
     }
 }

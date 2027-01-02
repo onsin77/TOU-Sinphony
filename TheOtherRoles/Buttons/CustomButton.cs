@@ -337,6 +337,10 @@ public class CustomButton
         PlayerControl.LocalPlayer.SetKillTimer(time);
     }
 
+    // [TOU-Sinphony 差异标注] 与上游 5de4692 不同：SetKillTimer 入口统一调用 GetModifiedKillCooldown，
+    // 因此这里向 PlayerControl.SetKillTimer 传入未修饰的基础 killtime（含带参调用如幸存者防弹衣冷却），
+    // 禁止在此处预先包装 GetModifiedKillCooldown 再传给 PlayerControl.SetKillTimer，否则会双重叠算；
+    // 0.25s 兜底校验则按 modifiedKillTime 对比，避免误压未长大迷你狼 2 倍冷却。
     public static void SetKillTimer(float time = -1f)
     {
         foreach (var t in Buttons.Where(x => x.IsKillButton))

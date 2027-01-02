@@ -8,6 +8,8 @@ namespace TheOtherRoles.Patches;
 public static class PlayerControlFixedUpdatePatch
 {
     private static bool mushroomSaboWasActive;
+    // [TOU-Sinphony 差异标注] 配合 PlayerControlSetCoolDownPatch 区分“原版 FixedUpdate 每帧倒计时”与“真实冷却重置”，
+    // 保留在 SetKillTimer 入口统一套用 GetModifiedKillCooldown 的设计（区别于上游 5de4692 的各调用点手动传参方案）。
     internal static bool IsTickingKillTimer;
 
     public static PlayerControl SetTarget(bool onlyCrew = false,
@@ -448,6 +450,7 @@ public static class MurderPlayerPatch
                     SoundManager.Instance.PlaySound(__instance.KillSfx, false, 0.8f, null);
                 if (!KillAnimationCoPerformKillPatch.hideNextAnimation)
                     __instance.NetTransform.RpcSnapTo(target.transform.position);
+                // [TOU-Sinphony 差异标注] 直接传原始基础 CD，由 PlayerControlSetCoolDownPatch 统一修饰（勿外包 GetModifiedKillCooldown）
                 __instance.SetKillTimer(ModOption.KillCooldown);
             }
             else if (PlayerControl.LocalPlayer == target)
@@ -602,6 +605,9 @@ public static class MurderPlayerPatch
         var deadPlayer = new Alchemyst.DeadPlayer(target, DateTime.UtcNow, deathReason, __instance, target.transform.position);
         Alchemyst.futureDeadBodies.Add(new Tuple<Alchemyst.DeadPlayer, Vector3>(deadPlayer, target.transform.position));
 
+        // [TOU-Sinphony 差异标注] 以下所有职业击杀冷却（绝境者/赌徒/赏金猎人/枪匠/毒蛇）均只向 SetKillTimer 传入“未修饰基础 CD”，
+        // 统一由下方 PlayerControlSetCoolDownPatch 套用 GetModifiedKillCooldown（绝境者减 CD + 迷你狼倍率）；
+        // 未来合并上游若见到上游 5de4692+ 改成 SetKillTimer(GetModifiedKillCooldown(...))，切勿直接覆盖或混用，否则会双重叠算且破坏毒蛇双倍 CD。
         // LastImpostor cooldown (deduction & mini multiplier applied in SetKillTimer)
         if (LastImpostor.lastImpostor != null && __instance == LastImpostor.lastImpostor && PlayerControl.LocalPlayer == __instance)
         {
@@ -741,6 +747,15 @@ public static class MurderPlayerPatch
     }
 }
 
+// [TOU-Sinphony 差异标注 — 击杀冷却核心方案，与上游 mxyx-club/TheOtherUs-Edited 5de4692+ 有意不同]
+// 1. 我们保留在 SetKillTimer 入口统一套用 GetModifiedKillCooldown(time)，仅在 FixedUpdate 逐帧递减期间
+//    通过 PlayerControlFixedUpdatePatch.IsTickingKillTimer 跳过重复修饰；
+// 2. 相比上游 5de4692“移出修饰并在各调用点手动包装 + Clamp(maxTimer)”的做法，本方案避免了上游的 4 个问题：
+//    (a) 上游漏掉了原版 ExileController.ReEnableGameplay 路径，导致绝境者出会议第一刀不减 CD；
+//    (b) 上游的 maxTimer 上限会错误截断本仓库定制职业“毒蛇（Viper）”无视防御后的双倍冷却；
+//    (c) 上游 CustomButton.SetKillTimer(time) 带参调用不再受绝境者/迷你狼修饰；
+//    (d) 本补丁额外带 __instance.AmOwner 与 KillButton 空引用守卫，并保留了枪匠 baseCool 进度条优化。
+// 注意：所有外部调用 PlayerControl.SetKillTimer(...) 时必须传“未修饰基础 CD”，禁止再外包 GetModifiedKillCooldown(...)。
 [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.SetKillTimer))]
 internal class PlayerControlSetCoolDownPatch
 {

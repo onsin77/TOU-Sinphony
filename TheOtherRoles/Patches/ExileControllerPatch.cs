@@ -437,6 +437,8 @@ internal class ExileControllerWrapUpPatch
 
         Balancer.WrapUp(exiled == null ? null : exiled.Object);
         // Mini set adapted cooldown
+        // [TOU-Sinphony 差异标注] 直接传原始基础 CD（勿像上游 5de4692 外包 GetModifiedKillCooldown），
+        // 由 PlayerControlSetCoolDownPatch 统一套用绝境者与迷你狼修饰（同时自然覆盖原版 ReEnableGameplay 的绝境者出会议第一刀）。
         if (Mini.mini != null && PlayerControl.LocalPlayer == Mini.mini && Mini.mini.Data.Role.IsImpostor)
         {
             Mini.mini.SetKillTimer(GameOptionsManager.Instance.currentNormalGameOptions.KillCooldown);

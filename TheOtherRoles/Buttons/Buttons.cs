@@ -4501,6 +4501,8 @@ internal static class HudManagerStartPatch
         gunsmithAddBullets = new CustomButton(
             () =>
             {
+                // [TOU-Sinphony 差异标注] 此处直接传原始基础 CD，严禁像上游 5de4692 那样外包 GetModifiedKillCooldown(...)，
+                // 否则会与 PlayerControlSetCoolDownPatch 入口统一修饰叠加（导致末代内鬼/迷你狼被计算两次）。
                 PlayerControl.LocalPlayer.SetKillTimer(Gunsmith.KillCooldown);
                 var remaining = Gunsmith.remainingChange + 1;
                 var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.SyncGunsmithChange);
@@ -4528,6 +4530,7 @@ internal static class HudManagerStartPatch
         gunsmithGetBullets = new CustomButton(
             () =>
             {
+                // [TOU-Sinphony 差异标注] 同上：传原始基础 CD，修饰由 PlayerControlSetCoolDownPatch 统一处理。
                 PlayerControl.LocalPlayer.SetKillTimer(Gunsmith.setKillCooldown);
                 var remaining = Gunsmith.remainingChange - 1;
                 var writer = StartRPC(PlayerControl.LocalPlayer, CustomRPC.SyncGunsmithChange);

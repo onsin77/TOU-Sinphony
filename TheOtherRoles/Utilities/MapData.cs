@@ -232,12 +232,12 @@ public static class MapData
     public static List<Vector3> FindVentSpawnPositions(bool cached = false)
     {
         if (VentCached?.Count > 1 && !cached) return VentCached;
+        LevelImposterCompatibility.RefreshAllVentsIfNeeded();
         var pos = new List<Vector3>();
-        foreach (var vent in DestroyableSingleton<ShipStatus>.Instance.AllVents.OrderBy(x => x.Id))
+        foreach (var vent in ShipStatus.Instance.AllVents.OrderBy(x => x.Id))
         {
-            var Transform = vent.transform;
-            var position = Transform.position;
-            pos.Add(new Vector3(position.x, position.y + 0.3f, position.z = 0.0f));
+            var position = vent.transform.position;
+            pos.Add(new Vector3(position.x, position.y + 0.3f, position.z));
         }
 
         if (!cached) VentCached = pos;

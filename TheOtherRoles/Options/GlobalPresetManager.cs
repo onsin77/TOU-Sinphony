@@ -393,6 +393,7 @@ public static class GlobalPresetManager
 
     public static GlobalPresetSnapshot CaptureLiveSnapshot()
     {
+        VanillaOptionIntegration.SyncMaxPlayersFromRoom();
         var snap = new GlobalPresetSnapshot();
         foreach (var opt in CustomOption.Options)
         {
@@ -405,17 +406,21 @@ public static class GlobalPresetManager
 
     /// <summary>
     /// 将 incoming 中出现的键合并到 target（保留 target 中未出现在 incoming 里的键值，实现跨版本兼容）。
+    /// 若 incoming 是 v1.3.0.3 之前的旧版快照（仅含 Vanilla* 字段而无对应的原版合并 Mod 选项 ID），
+    /// 自动将其桥接写入 target.ModOptions，避免切换槽位时被旧 target.ModOptions 反向覆盖。
     /// </summary>
     private static void MergeSnapshotInto(GlobalPresetSnapshot target, GlobalPresetSnapshot incoming)
     {
         if (target == null || incoming == null) return;
 
+        target.ModOptions ??= new Dictionary<int, GlobalModOptionEntry>();
         if (incoming.ModOptions != null)
         {
-            target.ModOptions ??= new Dictionary<int, GlobalModOptionEntry>();
             foreach (var kv in incoming.ModOptions)
                 if (kv.Value != null) target.ModOptions[kv.Key] = kv.Value.Clone();
         }
+        MigrateLegacyVanillaToModEntries(incoming, target.ModOptions);
+
         if (incoming.VanillaBytes != null)
         {
             target.VanillaBytes ??= new Dictionary<string, byte>();
@@ -438,6 +443,70 @@ public static class GlobalPresetManager
         }
     }
 
+    private static void MigrateLegacyVanillaToModEntries(GlobalPresetSnapshot incoming, Dictionary<int, GlobalModOptionEntry> targetModOptions)
+    {
+        if (incoming == null || targetModOptions == null) return;
+        bool HasIncomingMod(int id) => incoming.ModOptions != null && incoming.ModOptions.ContainsKey(id);
+
+        if (!HasIncomingMod(120) && incoming.VanillaBytes != null && incoming.VanillaBytes.TryGetValue(nameof(ByteOptionNames.MapId), out var mapId))
+        {
+            var idx = VanillaOptionIntegration.FindMapChoiceIndex(mapId);
+            if (idx >= 0 && CustomOptionHolder.mapOption is ChoiceOptionItem mapChoice && idx < mapChoice.Choices.Length)
+                targetModOptions[120] = new GlobalModOptionEntry { Type = "c", ChoiceVal = mapChoice.Choices[idx] };
+        }
+
+        if (incoming.VanillaBools != null)
+        {
+            if (!HasIncomingMod(217) && incoming.VanillaBools.TryGetValue(nameof(BoolOptionNames.AnonymousVotes), out var anon))
+                targetModOptions[217] = new GlobalModOptionEntry { Type = "b", BoolVal = anon };
+            if (!HasIncomingMod(311) && incoming.VanillaBools.TryGetValue(nameof(BoolOptionNames.VisualTasks), out var vis))
+                targetModOptions[311] = new GlobalModOptionEntry { Type = "b", BoolVal = vis };
+        }
+
+        if (incoming.VanillaInts != null)
+        {
+            if (!HasIncomingMod(14) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.NumImpostors), out var imps))
+                targetModOptions[14] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(imps, 0, 15) };
+            if (!HasIncomingMod(124) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.KillDistance), out var kd))
+                targetModOptions[124] = new GlobalModOptionEntry { Type = "f", FloatVal = LegacyKillDistanceToFloat(kd) };
+            if (!HasIncomingMod(213) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.DiscussionTime), out var disc))
+                targetModOptions[213] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(disc, 0, 300) };
+            if (!HasIncomingMod(214) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.VotingTime), out var vote))
+                targetModOptions[214] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(vote, 10, 300) };
+            if (!HasIncomingMod(215) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.NumEmergencyMeetings), out var emg))
+                targetModOptions[215] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(emg, 0, 10) };
+            if (!HasIncomingMod(216) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.EmergencyCooldown), out var emgCd))
+                targetModOptions[216] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(emgCd, 0, 120) };
+            if (!HasIncomingMod(308) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.NumCommonTasks), out var cTask))
+                targetModOptions[308] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(cTask, 0, 10) };
+            if (!HasIncomingMod(309) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.NumShortTasks), out var sTask))
+                targetModOptions[309] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(sTask, 0, 23) };
+            if (!HasIncomingMod(310) && incoming.VanillaInts.TryGetValue(nameof(Int32OptionNames.NumLongTasks), out var lTask))
+                targetModOptions[310] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(lTask, 0, 15) };
+        }
+
+        if (incoming.VanillaFloats != null)
+        {
+            if (!HasIncomingMod(122) && incoming.VanillaFloats.TryGetValue(nameof(FloatOptionNames.PlayerSpeedMod), out var spd) && !float.IsNaN(spd) && !float.IsInfinity(spd))
+                targetModOptions[122] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(spd, 0.25f, 3f) };
+            if (!HasIncomingMod(123) && incoming.VanillaFloats.TryGetValue(nameof(FloatOptionNames.KillCooldown), out var kcd) && !float.IsNaN(kcd) && !float.IsInfinity(kcd))
+                targetModOptions[123] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(kcd, 0f, 120f) };
+            if (!HasIncomingMod(125) && incoming.VanillaFloats.TryGetValue(nameof(FloatOptionNames.CrewLightMod), out var cl) && !float.IsNaN(cl) && !float.IsInfinity(cl))
+                targetModOptions[125] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(cl, 0.25f, 5f) };
+            if (!HasIncomingMod(126) && incoming.VanillaFloats.TryGetValue(nameof(FloatOptionNames.ImpostorLightMod), out var il) && !float.IsNaN(il) && !float.IsInfinity(il))
+                targetModOptions[126] = new GlobalModOptionEntry { Type = "f", FloatVal = Mathf.Clamp(il, 0.25f, 5f) };
+        }
+    }
+
+    private static float LegacyKillDistanceToFloat(int legacyIndex) => legacyIndex switch
+    {
+        0 => 0.6f,
+        1 => 1.0f,
+        2 => 1.8f,
+        3 => 2.5f,
+        _ => 1.0f,
+    };
+
     private static void ApplySnapshotToLive(GlobalPresetSnapshot snapshot, bool patchOnly, bool broadcast, out int appliedCount, out int skippedCount)
     {
         appliedCount = 0;
@@ -459,10 +528,13 @@ public static class GlobalPresetManager
                 foreach (var opt in optionById.Values)
                 {
                     if (snapshot.ModOptions != null && snapshot.ModOptions.ContainsKey(opt.Id)) continue;
+                    // 旧版预设未保存 maxPlayers(121)，切换时不强制改回默认人数上限
+                    if (opt.Id == 121) continue;
                     ResetOptionToDefaultNoBroadcast(opt);
                 }
             }
 
+            var appliedModIds = new HashSet<int>();
             if (snapshot.ModOptions != null)
             {
                 foreach (var (id, entry) in snapshot.ModOptions)
@@ -474,15 +546,23 @@ public static class GlobalPresetManager
                     }
 
                     if (ApplySingleModEntry(opt, entry))
+                    {
+                        appliedModIds.Add(id);
                         appliedCount++;
+                    }
                     else
+                    {
                         skippedCount++;
+                    }
                 }
             }
 
+            // 兼容旧版全局预设/代码：将尚未通过新 Mod ID 写入的原版字段桥接到对应 Mod 选项
+            ApplyLegacyVanillaToModOptions(snapshot, optionById, appliedModIds, ref appliedCount, ref skippedCount);
+
             ReconcileLinkedOptions();
 
-            var vanillaSynced = ApplyVanillaPatch(snapshot, broadcast, ref appliedCount, ref skippedCount);
+            var vanillaSynced = ApplyVanillaPatch(snapshot, appliedModIds, broadcast, ref appliedCount, ref skippedCount);
 
             CustomOption.RefreshAllDisplay();
             GameOptionsMenuUpdatePatch.update = true;
@@ -496,6 +576,46 @@ public static class GlobalPresetManager
         finally
         {
             isApplying = false;
+        }
+    }
+
+    private static void ApplyLegacyVanillaToModOptions(
+        GlobalPresetSnapshot snapshot,
+        Dictionary<int, CustomOption> optionById,
+        HashSet<int> appliedModIds,
+        ref int appliedCount,
+        ref int skippedCount)
+    {
+        var migrated = new Dictionary<int, GlobalModOptionEntry>();
+        MigrateLegacyVanillaToModEntries(snapshot, migrated);
+
+        // 若旧代码里的 MapId 无效（如未加载潜艇图时的 6 或未知 ID），记录跳过（若 ModOptions 已含 120 则不重复计次）
+        if (!appliedModIds.Contains(120)
+            && (snapshot.ModOptions == null || !snapshot.ModOptions.ContainsKey(120))
+            && snapshot.VanillaBytes != null
+            && snapshot.VanillaBytes.TryGetValue(nameof(ByteOptionNames.MapId), out var rawMapId)
+            && VanillaOptionIntegration.FindMapChoiceIndex(rawMapId) < 0)
+        {
+            skippedCount++;
+        }
+
+        foreach (var (id, entry) in migrated)
+        {
+            if (appliedModIds.Contains(id)) continue;
+            if (!optionById.TryGetValue(id, out var opt))
+            {
+                skippedCount++;
+                continue;
+            }
+            if (ApplySingleModEntry(opt, entry))
+            {
+                appliedModIds.Add(id);
+                appliedCount++;
+            }
+            else
+            {
+                skippedCount++;
+            }
         }
     }
 
@@ -613,18 +733,16 @@ public static class GlobalPresetManager
         }
     }
 
-    private static bool ApplyVanillaPatch(GlobalPresetSnapshot snapshot, bool broadcast, ref int appliedCount, ref int skippedCount)
+    private static bool ApplyVanillaPatch(GlobalPresetSnapshot snapshot, HashSet<int> appliedModIds, bool broadcast, ref int appliedCount, ref int skippedCount)
     {
-        var hasVanilla =
-            (snapshot.VanillaBytes != null && snapshot.VanillaBytes.Count > 0)
-            || (snapshot.VanillaBools != null && snapshot.VanillaBools.Count > 0)
-            || (snapshot.VanillaInts != null && snapshot.VanillaInts.Count > 0)
-            || (snapshot.VanillaFloats != null && snapshot.VanillaFloats.Count > 0);
-        if (!hasVanilla) return false;
-
         var factory = GameOptionsManager.Instance?.gameOptionsFactory;
         var current = GetLiveVanillaOptions();
-        if (factory == null || current == null) return false;
+        if (factory == null || current == null)
+        {
+            VanillaOptionIntegration.ApplyAll();
+            if (appliedModIds.Contains(121)) VanillaOptionIntegration.ApplyMaxPlayers();
+            return false;
+        }
 
         try
         {
@@ -632,32 +750,10 @@ public static class GlobalPresetManager
             var cloned = factory.FromBytes(rawBytes);
             if (cloned == null) return false;
 
-            bool anyVanillaChanged = false;
+            bool anyRemainingVanillaChanged = false;
 
-            if (snapshot.VanillaBytes != null)
-            {
-                foreach (var (key, val) in snapshot.VanillaBytes)
-                {
-                    if (!Enum.TryParse<ByteOptionNames>(key, out var optName))
-                    {
-                        skippedCount++;
-                        continue;
-                    }
-                    if (optName == ByteOptionNames.MapId)
-                    {
-                        var validMap = val is 0 or 1 or 2 or 4 or 5 || (val == 6 && SubmergedCompatibility.Loaded);
-                        if (!validMap)
-                        {
-                            skippedCount++;
-                            continue;
-                        }
-                    }
-                    cloned.SetByte(optName, val);
-                    appliedCount++;
-                    anyVanillaChanged = true;
-                }
-            }
-
+            // 仅处理尚未并入 Mod 选项的原版字段（ConfirmImpostor / GhostsDoTasks / TaskBarMode）；
+            // 已并入 Mod 选项的 17 项由 VanillaOptionIntegration.ApplyAll() / ApplyMaxPlayers() 统一写入，确保单一数据源。
             if (snapshot.VanillaBools != null)
             {
                 foreach (var (key, val) in snapshot.VanillaBools)
@@ -667,9 +763,11 @@ public static class GlobalPresetManager
                         skippedCount++;
                         continue;
                     }
+                    if (optName is BoolOptionNames.AnonymousVotes or BoolOptionNames.VisualTasks)
+                        continue;
                     cloned.SetBool(optName, val);
                     appliedCount++;
-                    anyVanillaChanged = true;
+                    anyRemainingVanillaChanged = true;
                 }
             }
 
@@ -682,65 +780,31 @@ public static class GlobalPresetManager
                         skippedCount++;
                         continue;
                     }
-                    if (optName == Int32OptionNames.MaxPlayers)
-                    {
-                        skippedCount++;
+                    if (optName != Int32OptionNames.TaskBarMode)
                         continue;
-                    }
-                    var safeVal = optName switch
-                    {
-                        Int32OptionNames.NumImpostors => Mathf.Clamp(val, 1, 15),
-                        Int32OptionNames.KillDistance => Mathf.Clamp(val, 0, 2),
-                        Int32OptionNames.VotingTime => Mathf.Clamp(val, 0, 360),
-                        Int32OptionNames.DiscussionTime => Mathf.Clamp(val, 0, 120),
-                        Int32OptionNames.EmergencyCooldown => Mathf.Clamp(val, 0, 60),
-                        Int32OptionNames.NumEmergencyMeetings => Mathf.Clamp(val, 0, 9),
-                        Int32OptionNames.NumCommonTasks => Mathf.Clamp(val, 0, 4),
-                        Int32OptionNames.NumLongTasks => Mathf.Clamp(val, 0, 15),
-                        Int32OptionNames.NumShortTasks => Mathf.Clamp(val, 0, 23),
-                        Int32OptionNames.TaskBarMode => Mathf.Clamp(val, 0, 2),
-                        _ => val,
-                    };
-                    cloned.SetInt(optName, safeVal);
+                    cloned.SetInt(optName, Mathf.Clamp(val, 0, 2));
                     appliedCount++;
-                    anyVanillaChanged = true;
+                    anyRemainingVanillaChanged = true;
                 }
             }
 
-            if (snapshot.VanillaFloats != null)
-            {
-                foreach (var (key, val) in snapshot.VanillaFloats)
-                {
-                    if (float.IsNaN(val) || float.IsInfinity(val) || !Enum.TryParse<FloatOptionNames>(key, out var optName))
-                    {
-                        skippedCount++;
-                        continue;
-                    }
-                    var safeVal = optName switch
-                    {
-                        FloatOptionNames.KillCooldown => Mathf.Clamp(val, 0f, 60f),
-                        FloatOptionNames.PlayerSpeedMod => Mathf.Clamp(val, 0.25f, 3f),
-                        FloatOptionNames.CrewLightMod => Mathf.Clamp(val, 0.25f, 5f),
-                        FloatOptionNames.ImpostorLightMod => Mathf.Clamp(val, 0.25f, 5f),
-                        _ => val,
-                    };
-                    cloned.SetFloat(optName, safeVal);
-                    appliedCount++;
-                    anyVanillaChanged = true;
-                }
-            }
-
-            if (anyVanillaChanged)
+            bool anyIntegratedApplied = appliedModIds.Any(id => VanillaOptionIntegration.IntegratedOptionIds.Contains(id));
+            if (anyRemainingVanillaChanged)
             {
                 cloned.SetBool(BoolOptionNames.IsDefaults, false);
                 GameOptionsManager.Instance.GameHostOptions = cloned;
                 GameOptionsManager.Instance.CurrentGameOptions = cloned;
                 GameManager.Instance?.LogicOptions?.SetGameOptions(cloned);
-                if (broadcast && CanHostEdit() && GameManager.Instance?.LogicOptions != null)
-                {
-                    GameManager.Instance.LogicOptions.SyncOptions();
-                    return true;
-                }
+            }
+
+            VanillaOptionIntegration.ApplyAll();
+            if (appliedModIds.Contains(121))
+                VanillaOptionIntegration.ApplyMaxPlayers();
+
+            if ((anyRemainingVanillaChanged || anyIntegratedApplied) && broadcast && CanHostEdit() && GameManager.Instance?.LogicOptions != null)
+            {
+                GameManager.Instance.LogicOptions.SyncOptions();
+                return true;
             }
         }
         catch (Exception e)
@@ -772,6 +836,8 @@ public static class GlobalPresetManager
         if (!CanHostEdit() || CustomOption.InTemporaryPreset) return;
         CustomOptionsLoadInitialOnMenuOpenPatch.loadedThisRoom = true;
         CustomOption.LoadInitialOptions();
+        VanillaOptionIntegration.SyncMaxPlayersFromRoom();
+        VanillaOptionIntegration.ApplyAll();
     }
 
     public static string SwitchToDefault()
@@ -931,6 +997,8 @@ public static class GlobalPresetManager
         ActiveEffectiveSlot = slot;
         var snap = EnsureSlotSnapshot(slot);
         snap.ModOptions[opt.Id] = entry;
+        if (VanillaOptionIntegration.IntegratedOptionIds.Contains(opt.Id))
+            CaptureVanillaInto(snap);
         SaveToDisk();
     }
 

@@ -187,7 +187,8 @@ public static class CrowdedPlayer
     public static void MeetingHudStartPatch_Postfix(MeetingHud __instance)
     {
         if (!Enable) return;
-        if (__instance.playerStates != null && __instance.playerStates.Length > 15 && __instance.GetComponent<MeetingHudPagingBehaviour>() == null)
+        ClassInjector.RegisterTypeInIl2Cpp<MeetingHudPagingBehaviour>();
+        if (__instance.GetComponent<MeetingHudPagingBehaviour>() == null)
             __instance.gameObject.AddComponent<MeetingHudPagingBehaviour>().meetingHud = __instance;
     }
 
@@ -196,7 +197,9 @@ public static class CrowdedPlayer
     public static void ShapeshifterMinigameBeginPatch_Postfix(ShapeshifterMinigame __instance)
     {
         if (!Enable) return;
-        __instance.gameObject.AddComponent<ShapeShifterPagingBehaviour>().shapeshifterMinigame = __instance;
+        ClassInjector.RegisterTypeInIl2Cpp<ShapeShifterPagingBehaviour>();
+        if (__instance.GetComponent<ShapeShifterPagingBehaviour>() == null)
+            __instance.gameObject.AddComponent<ShapeShifterPagingBehaviour>().shapeshifterMinigame = __instance;
     }
 
     [HarmonyPatch(typeof(VitalsMinigame), nameof(VitalsMinigame.Begin))]
@@ -204,7 +207,9 @@ public static class CrowdedPlayer
     public static void VitalsMinigameBeginPatch_Postfix(VitalsMinigame __instance)
     {
         if (!Enable) return;
-        __instance.gameObject.AddComponent<VitalsPagingBehaviour>().vitalsMinigame = __instance;
+        ClassInjector.RegisterTypeInIl2Cpp<VitalsPagingBehaviour>();
+        if (__instance.GetComponent<VitalsPagingBehaviour>() == null)
+            __instance.gameObject.AddComponent<VitalsPagingBehaviour>().vitalsMinigame = __instance;
     }
 
     [HarmonyPatch(typeof(CreateOptionsPicker), nameof(CreateOptionsPicker.UpdateImpostorsButtons))]
@@ -271,11 +276,6 @@ public static class CrowdedPlayer
 
     private class MeetingHudPagingBehaviour : AbstractPagingBehaviour
     {
-        static MeetingHudPagingBehaviour()
-        {
-            ClassInjector.RegisterTypeInIl2Cpp<MeetingHudPagingBehaviour>();
-        }
-
         public MeetingHudPagingBehaviour(IntPtr ptr) : base(ptr) { }
 
         internal MeetingHud meetingHud = null!;
@@ -356,11 +356,6 @@ public static class CrowdedPlayer
 
     private class ShapeShifterPagingBehaviour : AbstractPagingBehaviour
     {
-        static ShapeShifterPagingBehaviour()
-        {
-            ClassInjector.RegisterTypeInIl2Cpp<ShapeShifterPagingBehaviour>();
-        }
-
         public ShapeShifterPagingBehaviour(IntPtr ptr) : base(ptr) { }
 
         public ShapeshifterMinigame shapeshifterMinigame = null!;
@@ -415,11 +410,6 @@ public static class CrowdedPlayer
 
     private class VitalsPagingBehaviour : AbstractPagingBehaviour
     {
-        static VitalsPagingBehaviour()
-        {
-            ClassInjector.RegisterTypeInIl2Cpp<VitalsPagingBehaviour>();
-        }
-
         public VitalsPagingBehaviour(IntPtr ptr) : base(ptr) { }
 
         public VitalsMinigame vitalsMinigame = null!;

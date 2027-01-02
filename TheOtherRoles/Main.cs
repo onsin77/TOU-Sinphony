@@ -9,6 +9,7 @@ namespace TheOtherRoles;
 
 [BepInAutoPlugin("com.mxyx.theotherus")]
 [BepInDependency(SubmergedCompatibility.SUBMERGED_GUID, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(LevelImposterCompatibility.LI_GUID, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInProcess("Among Us.exe")]
 [ReactorModFlags(ModFlags.RequireOnAllClients)]
 public partial class TheOtherRolesPlugin : BasePlugin
@@ -17,7 +18,7 @@ public partial class TheOtherRolesPlugin : BasePlugin
     public const string VersionSuffix = "";
     public static Version version = System.Version.Parse(Version);
     public static string BuildNumber = GetBuildNumber();
-    public static int optionsPage = 2;
+    public static int optionsPage = 0;
 
     public static IRegionInfo[] defaultRegions;
     public Harmony Harmony { get; } = new(Id);
@@ -75,12 +76,12 @@ public partial class TheOtherRolesPlugin : BasePlugin
         UpdateRegions();
         CrowdedPlayer.Start();
         CustomColors.Load();
+        SubmergedCompatibility.Initialize();
+        LevelImposterCompatibility.Initialize();
         CustomOptionHolder.Load();
         Modules.UI.Help.HelpScreen.Initialize();
         if (ModConfig.ToggleCursor.Value) enableCursor(true);
 
-        SubmergedCompatibility.Initialize();
-        AddToKillDistanceSetting.addKillDistance();
         PluginModuleInitializerAttribute.Invoke();
         LightPatch.Initialize();
         UpdateCPUProcessorAffinity();

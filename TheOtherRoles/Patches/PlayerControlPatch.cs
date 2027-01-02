@@ -762,8 +762,11 @@ internal class PlayerControlSetCoolDownPatch
         }
         else
         {
+            var baseCool = Gunsmith.Player != null && PlayerControl.LocalPlayer == Gunsmith.Player
+                ? Gunsmith.KillCooldown
+                : ModOption.KillCooldown;
             __instance.killTimer = GetModifiedKillCooldown(time);
-            currentMaxTimer = Mathf.Max(GetModifiedKillCooldown(ModOption.KillCooldown), __instance.killTimer, 1f);
+            currentMaxTimer = Mathf.Max(GetModifiedKillCooldown(baseCool), __instance.killTimer, 1f);
         }
 
         var killButton = FastDestroyableSingleton<HudManager>.Instance?.KillButton;

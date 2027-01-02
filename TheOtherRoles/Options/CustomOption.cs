@@ -419,8 +419,10 @@ public abstract class CustomOption
             saveVanillaOptions();
             SaveAll();
         }
+        lastNormalPreset = newPreset;
         Preset = newPreset;
         LoadPresetFromDisk(newPreset);
+        if (IsHostNow()) ShareOptionSelections();
     }
 
     private static int lastNormalPreset;
@@ -428,10 +430,28 @@ public abstract class CustomOption
     public static void EnterTemporaryPreset()
     {
         RolePickOptionItem.ClosePicker();
-        if (!InTemporaryPreset) lastNormalPreset = Preset;
+        if (!InTemporaryPreset)
+        {
+            lastNormalPreset = Preset;
+            SaveAll();
+            var dst = GetStore(TemporaryPresetIndex);
+            dst.Values.Clear();
+            // 从当前实时 Options 快照，避免房主迁移时用新房主本地 .dat 预设覆盖原房主房间设置
+            foreach (var opt in Options)
+            {
+                if (!opt.IsText && opt.HasConfig)
+                    dst.Values[opt.Id] = opt.ToStoreValue();
+            }
+            if (GameManager.Instance?.LogicOptions?.currentGameOptions != null)
+            {
+                dst.VanillaBase64 = Convert.ToBase64String(
+                    GameOptionsManager.Instance.gameOptionsFactory.ToBytes(GameManager.Instance.LogicOptions.currentGameOptions));
+            }
+        }
         Preset = TemporaryPresetIndex;
         if (CustomOptionHolder.presetSelection is PresetOptionItem po)
             po.SyncDisplayIndex(Preset);
+        RefreshAllDisplay();
         GameOptionsMenuUpdatePatch.update = true;
     }
 
@@ -458,7 +478,11 @@ public abstract class CustomOption
     {
         Preset = preset;
         foreach (var o in Options) o.ReloadFromPreset(preset);
-        if (IsHostNow()) loadVanillaOptions();
+        if (IsHostNow())
+        {
+            loadVanillaOptions();
+            VanillaOptionIntegration.ApplyAll();
+        }
         RefreshAllDisplay();
         GameOptionsMenuUpdatePatch.update = true;
     }
@@ -517,10 +541,10 @@ public abstract class CustomOption
                 writer.Write(f.Value);
                 break;
             case PresetOptionItem p:
-                writer.WritePacked((uint)p.ChoiceIndex);
+                writer.WritePacked((uint)(InTemporaryPreset ? lastNormalPreset : Preset));
                 break;
             case ChoiceOptionItem c:
-                writer.Write(c.Choices.Length > 0 ? c.Choices[c.ChoiceIndex] : "");
+                writer.WritePacked((uint)c.ChoiceIndex);
                 break;
             case RolePickOptionItem rp:
                 {
@@ -529,6 +553,8 @@ public abstract class CustomOption
                     foreach (var id in ids) writer.WritePacked((uint)(int)id);
                     break;
                 }
+            default:
+                throw new InvalidDataException($"选项 {option.Id} ({option.GetType().Name}) 不支持网络同步");
         }
     }
 
@@ -547,15 +573,13 @@ public abstract class CustomOption
                     var idx = (int)reader.ReadPackedUInt32();
                     if (AmongUsClient.Instance?.AmHost != true)
                         p.SyncDisplayIndex(idx);
-                    else
-                        p.SyncDisplayIndex(Preset);
                     break;
                 }
             case ChoiceOptionItem c:
                 {
-                    var key = reader.ReadString();
-                    var idx = c.Choices != null ? Array.IndexOf(c.Choices, key) : -1;
-                    if (idx >= 0) c.SetIndex(idx, broadcast: false, notify: true);
+                    var idx = (int)reader.ReadPackedUInt32();
+                    if (c.Choices != null && c.Choices.Length > 0 && idx >= 0 && idx < c.Choices.Length)
+                        c.SetIndex(idx, broadcast: false, notify: true);
                     break;
                 }
             case RolePickOptionItem rp:
@@ -575,7 +599,7 @@ public abstract class CustomOption
     public static void ShareOptionChange(uint optionId)
     {
         if (AmongUsClient.Instance?.AmHost != true) return;
-        var option = Options.FirstOrDefault(x => !x.IsText && x.Id == (int)optionId);
+        var option = Options.FirstOrDefault(x => !x.IsText && x.Id == (int)optionId && (x.HasConfig || x is PresetOptionItem));
         if (option == null) return;
         var writer = StartRPC(CustomRPC.ShareOptions);
         writer.Write((byte)1);
@@ -585,21 +609,41 @@ public abstract class CustomOption
 
     public static void ShareOptionSelections()
     {
-        if (AmongUsClient.Instance?.AmHost != true || PlayerControl.AllPlayerControls.ToList().Count <= 1) return;
-        var list = Options.Where(o => !o.IsText).ToList();
+        if (AmongUsClient.Instance?.AmHost != true || PlayerControl.AllPlayerControls.Count <= 1) return;
+        var list = Options.Where(x => !x.IsText && (x.HasConfig || x is PresetOptionItem)).ToList();
+
+        const int maxBytesPerPacket = 700;
         while (list.Count > 0)
         {
-            var amount = Math.Min(list.Count, 100);
-            var writer = StartRPC(CustomRPC.ShareOptions);
-            writer.Write((byte)amount);
-            for (var i = 0; i < amount; i++)
+            var batch = new List<CustomOption>();
+            int estBytes = 1;
+            while (list.Count > 0)
             {
-                WriteOptionValue(writer, list[0]);
+                var opt = list[0];
+                int itemBytes = EstimateOptionBytes(opt);
+                if (batch.Count > 0 && estBytes + itemBytes > maxBytesPerPacket) break;
+                batch.Add(opt);
                 list.RemoveAt(0);
+                estBytes += itemBytes;
             }
+
+            var writer = StartRPC(CustomRPC.ShareOptions);
+            writer.Write((byte)batch.Count);
+            foreach (var opt in batch) WriteOptionValue(writer, opt);
             writer.EndRPC();
         }
     }
+
+    private static int EstimateOptionBytes(CustomOption option)
+        => option switch
+        {
+            BooleanOptionItem => 5,
+            FloatOptionItem => 7,
+            PresetOptionItem => 5,
+            ChoiceOptionItem => 5,
+            RolePickOptionItem rp => 8 + (rp.Count * 2),
+            _ => 8,
+        };
 
     // ---------------- Clipboard serialization ----------------
 

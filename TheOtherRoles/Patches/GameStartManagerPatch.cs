@@ -125,8 +125,11 @@ public class GameStartManagerPatch
                     __instance.GameStartText.transform.localPosition = __instance.StartButton.transform.localPosition;
                 }
 
-                if (__instance.startState != GameStartManager.StartingStates.Countdown)
-                    copiedStartButton?.Destroy();
+                if (__instance.startState != GameStartManager.StartingStates.Countdown && copiedStartButton != null)
+                {
+                    copiedStartButton.Destroy();
+                    copiedStartButton = null;
+                }
 
                 // Make starting info available to clients:
                 if (startingTimer <= 0 && __instance.startState == GameStartManager.StartingStates.Countdown)
@@ -136,6 +139,7 @@ public class GameStartManagerPatch
                     RPCProcedure.setGameStarting();
 
                     // Activate Stop-Button
+                    if (copiedStartButton != null) copiedStartButton.Destroy();
                     copiedStartButton = UObject.Instantiate(__instance.StartButton.gameObject, __instance.StartButton.gameObject.transform.parent);
                     copiedStartButton.transform.localPosition = __instance.StartButton.transform.localPosition;
                     copiedStartButton.GetComponent<SpriteRenderer>().sprite = UnityHelper.loadSpriteFromResources("TheOtherRoles.Resources.StopClean.png", 180f);
@@ -151,8 +155,10 @@ public class GameStartManagerPatch
                     {
                         __instance.ResetStartState();
                         copiedStartButton.Destroy();
+                        copiedStartButton = null;
                         startingTimer = 0;
                     }
+                    startButtonPassiveButton.OnClick.RemoveAllListeners();
                     startButtonPassiveButton.OnClick.AddListener((Action)(() => StopStartFunc()));
                     __instance.StartCoroutine(Effects.Lerp(.1f, new Action<float>((p) =>
                     {
@@ -194,10 +200,15 @@ public class GameStartManagerPatch
                 }
 
                 if (!__instance.GameStartText.text.StartsWith(FastDestroyableSingleton<TranslationController>.Instance.GetString(StringNames.GameStarting).Replace("{0}", "")) || !CustomOptionHolder.anyPlayerCanStopStart.GetBool())
-                    copiedStartButton?.Destroy();
+                {
+                    if (copiedStartButton != null)
+                    {
+                        copiedStartButton.Destroy();
+                        copiedStartButton = null;
+                    }
+                }
                 if (CustomOptionHolder.anyPlayerCanStopStart.GetBool() && copiedStartButton == null && __instance.GameStartText.text.StartsWith(FastDestroyableSingleton<TranslationController>.Instance.GetString(StringNames.GameStarting).Replace("{0}", "")))
                 {
-
                     // Activate Stop-Button
                     copiedStartButton = UObject.Instantiate(__instance.StartButton.gameObject, __instance.StartButton.gameObject.transform.parent);
                     copiedStartButton.transform.localPosition = __instance.StartButton.transform.localPosition;
@@ -216,9 +227,11 @@ public class GameStartManagerPatch
                         writer.Write(PlayerControl.LocalPlayer.PlayerId);
                         writer.EndRPC();
                         copiedStartButton.Destroy();
+                        copiedStartButton = null;
                         __instance.GameStartText.text = string.Empty;
                         startingTimer = 0;
                     }
+                    startButtonPassiveButton.OnClick.RemoveAllListeners();
                     startButtonPassiveButton.OnClick.AddListener((Action)(() => StopStartFunc()));
                     __instance.StartCoroutine(Effects.Lerp(.1f, new Action<float>((p) =>
                     {

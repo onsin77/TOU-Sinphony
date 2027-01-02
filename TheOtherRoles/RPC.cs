@@ -240,6 +240,7 @@ public static class RPCProcedure
                 if (option is null or TextOptionItem) return;
                 CustomOption.ReadOptionValuePayload(reader, option);
             }
+            VanillaOptionIntegration.ApplyAll();
             CustomOption.RefreshAllDisplay();
             GameOptionsMenuUpdatePatch.update = true;
         }

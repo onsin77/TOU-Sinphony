@@ -38,9 +38,9 @@ internal class GameOptionsMenuStartPatch
         {
             copyToClipboard();
             copyButtonRenderer.color = Color.green;
-            __instance.StartCoroutine(Effects.Lerp(1f, new Action<float>(p =>
+            FastDestroyableSingleton<HudManager>.Instance?.StartCoroutine(Effects.Lerp(1f, new Action<float>(p =>
             {
-                if (p > 0.95)
+                if (p > 0.95f && copyButtonRenderer != null)
                     copyButtonRenderer.color = Color.white;
             })));
         }));
@@ -58,9 +58,9 @@ internal class GameOptionsMenuStartPatch
             pasteButtonRenderer.color = Color.yellow;
             var success = pasteFromClipboard();
             pasteButtonRenderer.color = success ? Color.green : Color.red;
-            __instance.StartCoroutine(Effects.Lerp(1f, new Action<float>(p =>
+            FastDestroyableSingleton<HudManager>.Instance?.StartCoroutine(Effects.Lerp(1f, new Action<float>(p =>
             {
-                if (p > 0.95)
+                if (p > 0.95f && pasteButtonRenderer != null)
                     pasteButtonRenderer.color = Color.white;
             })));
         }));
